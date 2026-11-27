@@ -14,9 +14,9 @@ extends Resource
 ## Jaką część base_payout dostajesz przy podejrzeniu na poziomie max (np. 0.25 = 25%).
 @export_range(0.0, 1.0) var min_payout_ratio: float = 0.25
 
-@export_group("Praca pracownika (po odblokowaniu)")
+##@export_group("Praca pracownika (po odblokowaniu)")
 ## Bazowe podejrzenie przy automatycznym scamie; umiejętność pracownika je obniża.
-@export var auto_base_suspicion: int = 50
+##@export var auto_base_suspicion: int = 50 to bedzie wazne jak pracownicy beda scamowac
 
 
 ## Szansa zgłoszenia na policję: 0 do safe, potem rośnie liniowo do 1 przy max.

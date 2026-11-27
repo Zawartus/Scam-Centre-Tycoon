@@ -89,4 +89,6 @@ script = ExtResource("1_5h14l")
 id = &"phishing"
 display_name = "Fałszywy bank"
 steps = Array[ExtResource("2_lo3cn")]([SubResource("Resource_ea5bp"), SubResource("Resource_oq0he"), SubResource("Resource_y82bf")])
+base_payout = 600
+min_payout_ratio = 0.8
 metadata/_custom_type_script = "uid://ch6dtem88uowa"
