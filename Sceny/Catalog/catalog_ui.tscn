@@ -1,0 +1,41 @@
+[gd_scene format=3 uid="uid://c1ifogyqdfu0q"]
+
+[node name="Catalog_UI" type="Control" unique_id=709697354]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="WindowPanel" type="PanelContainer" parent="." unique_id=1234662326]
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="MainColumn" type="VBoxContainer" parent="WindowPanel" unique_id=983254054]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="WindowPanel/MainColumn" unique_id=2021468033]
+layout_mode = 2
+
+[node name="Categories" type="TabContainer" parent="WindowPanel" unique_id=170961462]
+layout_mode = 2
+current_tab = 0
+
+[node name="Biurka" type="ScrollContainer" parent="WindowPanel/Categories" unique_id=989508407]
+layout_mode = 2
+metadata/_tab_index = 0
+
+[node name="Lista_biurek" type="GridContainer" parent="WindowPanel/Categories/Biurka" unique_id=265296777]
+layout_mode = 2
+
+[node name="Dekoracje" type="ScrollContainer" parent="WindowPanel/Categories" unique_id=1844741992]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 1
+
+[node name="Devices" type="ScrollContainer" parent="WindowPanel/Categories" unique_id=860255088]
+visible = false
+layout_mode = 2
+metadata/_tab_index = 2

@@ -7,7 +7,11 @@ extends Node2D
 @export var worker_data: WorkerData
 
 
-const OBJECT = preload("uid://dnrhquilka871")
+
+
+const OBJECT = preload("uid://dnrhquilka871") 
+
+
 
 var gridSize: Vector2
 var object
