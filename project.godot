@@ -19,7 +19,7 @@ config/icon="res://icon.svg"
 
 WorkerManager="*uid://bis031b6rof0g"
 ScamManager="*uid://cgi0gowib6ikm"
-CatalogManager="*uid://c3it115kvdtyx"
+CatalogManager="*uid://xuibj17pcunt"
 
 [display]
 

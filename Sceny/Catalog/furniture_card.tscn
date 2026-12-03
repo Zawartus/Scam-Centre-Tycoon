@@ -1,0 +1,30 @@
+[gd_scene format=3 uid="uid://dd27vtyd8lfqk"]
+
+[ext_resource type="Script" uid="uid://demtd35gvy8gm" path="res://Sceny/Catalog/furniture_card.gd" id="1_jm2n8"]
+
+[node name="FurnitureCard" type="PanelContainer" unique_id=201169814]
+custom_minimum_size = Vector2(200, 200)
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_jm2n8")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=626507886]
+layout_mode = 2
+
+[node name="Icon" type="TextureRect" parent="VBoxContainer" unique_id=446906982]
+custom_minimum_size = Vector2(120, 100)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Name" type="Label" parent="VBoxContainer" unique_id=1339126575]
+layout_mode = 2
+
+[node name="Price" type="Label" parent="VBoxContainer" unique_id=935213161]
+layout_mode = 2
+
+[node name="Select" type="Button" parent="VBoxContainer" unique_id=513815014]
+layout_mode = 2

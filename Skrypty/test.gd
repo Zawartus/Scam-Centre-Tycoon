@@ -21,17 +21,11 @@ var isValid = false
 var can_open_build_view = true
 var can_open_emplyee_view = true
 
-func _bulidng_ui(event: InputEvent) -> void:
-	if Input.is_action_just_pressed("B_Key") and can_open_build_view:
-		print("Building view was opened!")
-		can_open_build_view = false
-		
-		
-
-
 
 func _ready() -> void:
 	gridSize = Vector2(grid.cellWidth,grid.cellHeight)
+	grid_node_2d.hide()
+	workers.hide()
 
 func _input(event: InputEvent) -> void:
 	if Input.is_action_just_pressed("LeftMouse") and not object and not can_open_build_view:
@@ -52,6 +46,7 @@ func _input(event: InputEvent) -> void:
 		print("Building view was opened!")
 		can_open_build_view = false
 		grid_node_2d.show()
+		
 		
 	elif Input.is_action_just_pressed("B_Key") and not can_open_build_view:
 		grid_node_2d.hide()

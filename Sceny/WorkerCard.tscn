@@ -8,7 +8,7 @@
 [ext_resource type="Texture2D" uid="uid://bt1ddr2pmmb1o" path="res://Assety/Bars/Czerwonuch.png" id="6_6mbcc"]
 [ext_resource type="Texture2D" uid="uid://btuho5cuab2pw" path="res://Assety/Bars/Zielonuch.png" id="7_pe6pr"]
 [ext_resource type="Texture2D" uid="uid://ienxb7auwnk3" path="res://Assety/Bars/Niebiski.png" id="8_usq7i"]
-[ext_resource type="Texture2D" uid="uid://bcgtedanx8vx0" path="res://Assety/przycisk.png" id="9_cgemy"]
+[ext_resource type="Texture2D" uid="uid://bcgtedanx8vx0" path="res://Assety/Workers/przycisk.png" id="9_cgemy"]
 
 [sub_resource type="StyleBoxTexture" id="StyleBoxTexture_g4v7s"]
 texture = ExtResource("5_dqm4w")

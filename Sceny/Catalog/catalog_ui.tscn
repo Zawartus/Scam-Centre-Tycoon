@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://c1ifogyqdfu0q"]
 
-[node name="Catalog_UI" type="Control" unique_id=709697354]
+[node name="Catalog_UI" type="Control" unique_id=48360079]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -8,34 +8,56 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="WindowPanel" type="PanelContainer" parent="." unique_id=1234662326]
+[node name="PanelContainer" type="PanelContainer" parent="." unique_id=1879756970]
+custom_minimum_size = Vector2(650, 350)
 layout_mode = 0
 offset_right = 40.0
 offset_bottom = 40.0
 
-[node name="MainColumn" type="VBoxContainer" parent="WindowPanel" unique_id=983254054]
+[node name="MarginContainer" type="MarginContainer" parent="PanelContainer" unique_id=406586312]
 layout_mode = 2
+theme_override_constants/margin_left = 15
+theme_override_constants/margin_top = 15
+theme_override_constants/margin_right = 15
+theme_override_constants/margin_bottom = 15
 
-[node name="TitleLabel" type="Label" parent="WindowPanel/MainColumn" unique_id=2021468033]
+[node name="VBoxContainer" type="VBoxContainer" parent="PanelContainer/MarginContainer" unique_id=1475761021]
 layout_mode = 2
+theme_override_constants/separation = 12
 
-[node name="Categories" type="TabContainer" parent="WindowPanel" unique_id=170961462]
+[node name="Title" type="Label" parent="PanelContainer/MarginContainer/VBoxContainer" unique_id=615698812]
 layout_mode = 2
-current_tab = 0
+text = "Furniture Catalog"
 
-[node name="Biurka" type="ScrollContainer" parent="WindowPanel/Categories" unique_id=989508407]
+[node name="Categories" type="HBoxContainer" parent="PanelContainer/MarginContainer/VBoxContainer" unique_id=965287973]
 layout_mode = 2
-metadata/_tab_index = 0
+theme_override_constants/separation = 8
 
-[node name="Lista_biurek" type="GridContainer" parent="WindowPanel/Categories/Biurka" unique_id=265296777]
+[node name="All" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Categories" unique_id=1943218443]
 layout_mode = 2
+text = "All"
 
-[node name="Dekoracje" type="ScrollContainer" parent="WindowPanel/Categories" unique_id=1844741992]
-visible = false
+[node name="Desks" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Categories" unique_id=1645307408]
 layout_mode = 2
-metadata/_tab_index = 1
+text = "Desk"
 
-[node name="Devices" type="ScrollContainer" parent="WindowPanel/Categories" unique_id=860255088]
-visible = false
+[node name="Chairs" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Categories" unique_id=413832413]
 layout_mode = 2
-metadata/_tab_index = 2
+text = "Chairs"
+
+[node name="Electronics" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Categories" unique_id=203888630]
+layout_mode = 2
+text = "Electronics"
+
+[node name="Decorations" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Categories" unique_id=523431674]
+layout_mode = 2
+text = "Decorations"
+
+[node name="ScrollContainer" type="ScrollContainer" parent="PanelContainer/MarginContainer/VBoxContainer" unique_id=253081803]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="GridContainer" type="GridContainer" parent="PanelContainer/MarginContainer/VBoxContainer/ScrollContainer" unique_id=2109127114]
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 3

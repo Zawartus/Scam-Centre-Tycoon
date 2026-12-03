@@ -55,7 +55,6 @@ tile_set = SubResource("TileSet_ch1j7")
 [node name="TileMapLayer" type="TileMapLayer" parent="." unique_id=1670258162]
 
 [node name="Workers" parent="." unique_id=888251220 instance=ExtResource("6_jtbub")]
-visible = false
 z_index = 2
 offset_left = 495.0
 offset_top = -105.99998
@@ -63,13 +62,11 @@ offset_right = 495.0
 offset_bottom = -105.99998
 
 [node name="Grid_Node_2D" type="Node2D" parent="." unique_id=1887677334]
-visible = false
 position = Vector2(-6, -8.999999)
 rotation = 0.46425757
 skew = 0.6440265
 
 [node name="Grid" parent="Grid_Node_2D" unique_id=1593921481 instance=ExtResource("3_swnid")]
-visible = false
 offset_left = -315.04352
 offset_top = -324.8255
 offset_right = 345.95648
@@ -85,5 +82,11 @@ borderSize = 3
 
 [node name="Catalog_UI" parent="." unique_id=709697354 instance=ExtResource("8_vcnti")]
 visible = false
+
+[node name="Furnitures" type="Node2D" parent="." unique_id=355961468]
+position = Vector2(3, -295)
+rotation = 0.46425754
+scale = Vector2(1, 0.99999994)
+skew = 0.64402664
 
 [connection signal="gui_input" from="Grid_Node_2D/Grid" to="." method="_on_grid_gui_input"]
