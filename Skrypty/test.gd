@@ -52,6 +52,7 @@ func _input(event: InputEvent) -> void:
 		print("Building view was opened!")
 		can_open_build_view = false
 		grid_node_2d.show()
+		
 	elif Input.is_action_just_pressed("B_Key") and not can_open_build_view:
 		grid_node_2d.hide()
 		print("Closing building view!")

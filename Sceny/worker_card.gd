@@ -7,28 +7,36 @@ var is_candidate: bool = true
 
 
 # Dane osobowe
-@onready var name_worker: Label = $Margin/MainColumn/TopSection/LeftContent/Header/PersonalInfo/Name
-@onready var age: Label = $Margin/MainColumn/TopSection/LeftContent/Header/PersonalInfo/Age
-@onready var origin: Label = $Margin/MainColumn/TopSection/LeftContent/Header/PersonalInfo/Origin
-@onready var work_position: Label = $Margin/MainColumn/TopSection/LeftContent/Header/PersonalInfo/Work_position
+@onready var name_worker: Label = $Margin/MainColumn/ContentRow/LeftContent/PersonalInfo/Name
+
+@onready var age: Label = $Margin/MainColumn/ContentRow/LeftContent/PersonalInfo/Age
+
+@onready var origin: Label = $Margin/MainColumn/ContentRow/LeftContent/PersonalInfo/Origin
+
+@onready var work_position: Label = $Margin/MainColumn/ContentRow/LeftContent/PersonalInfo/Work_position
 
 # Opis i portret
-@onready var portrait: TextureRect = $Margin/MainColumn/TopSection/LeftContent/Header/Portrait
-@onready var description: Label = $Margin/MainColumn/TopSection/LeftContent/Header/Description
+
+
+@onready var portrait: TextureRect = $Margin/MainColumn/ContentRow/LeftContent/Portrait
+
+@onready var description: Label = $Margin/MainColumn/ContentRow/LeftContent/Description
 
 # Statystyki
-@onready var h_bar: ProgressBar = $Margin/MainColumn/TopSection/LeftContent/Stats/Hapiness/H_bar
+@onready var h_bar: ProgressBar = $Margin/MainColumn/ContentRow/RightContent/Hapiness/H_bar
 
-@onready var pressure_level: ProgressBar = $Margin/MainColumn/TopSection/LeftContent/Stats/Pressure/Pressure_level
-@onready var persuasion_bar: ProgressBar = $Margin/MainColumn/TopSection/LeftContent/Stats/Persuasion/Persuasion_bar
+@onready var pressure_level: ProgressBar = $Margin/MainColumn/ContentRow/RightContent/Pressure/Pressure_level
+
+@onready var persuasion_bar: ProgressBar = $Margin/MainColumn/ContentRow/RightContent/Persuasion/Persuasion_bar
 
 # Zatrudnianie
-@onready var button: Button = $Margin/MainColumn/BottomRow/Hire/HireColumn/Button
-@onready var salary: Label = $Margin/MainColumn/BottomRow/Hire/HireColumn/Salary
+@onready var hire_button: TextureButton = $Margin/MainColumn/ContentRow/RightContent/HireButton
+
+#@onready var salary: Label = $Margin/MainColumn/BottomRow/Hire/HireColumn/Salary USUNAC
 
 
 func _ready() -> void:
-	button.pressed.connect(_on_action_button_pressed)
+	hire_button.pressed.connect(_on_action_button_pressed)
 	update_ui()
 
 
@@ -58,9 +66,9 @@ func update_ui() -> void:
 	pressure_level.value = worker_data.praca_pod_presja
 	persuasion_bar.value = worker_data.sila_perswazji
 	
-	if is_candidate:
-		button.text = "Zatrudnij"
-	else: button.text = "Zwolnij"
+	#if is_candidate:
+		#hire_button.text = "Zatrudnij"
+	#else: hire_button.text = "Zwolnij"
 
 func _on_action_button_pressed() -> void:
 	if worker_data == null:
