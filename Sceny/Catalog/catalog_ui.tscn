@@ -1,5 +1,8 @@
 [gd_scene format=3 uid="uid://c1ifogyqdfu0q"]
 
+[ext_resource type="Script" uid="uid://bmtvkhk8cmnv6" path="res://Sceny/Catalog/catalog_ui.gd" id="1_fwtwd"]
+[ext_resource type="PackedScene" uid="uid://dd27vtyd8lfqk" path="res://Sceny/Catalog/furniture_card.tscn" id="2_ep7yt"]
+
 [node name="Catalog_UI" type="Control" unique_id=48360079]
 layout_mode = 3
 anchors_preset = 15
@@ -7,6 +10,8 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+script = ExtResource("1_fwtwd")
+furniture_card_scene = ExtResource("2_ep7yt")
 
 [node name="PanelContainer" type="PanelContainer" parent="." unique_id=1879756970]
 custom_minimum_size = Vector2(650, 350)

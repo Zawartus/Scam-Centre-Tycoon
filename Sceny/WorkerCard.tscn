@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://do4k7gvpft5a0" path="res://Sceny/worker_card.gd" id="1_kd0b8"]
 [ext_resource type="Texture2D" uid="uid://0b35gubc4x1x" path="res://Assety/Workers/Teczka.png" id="2_h5ton"]
-[ext_resource type="Texture2D" uid="uid://lb4r6iahjkob" path="res://Assety zewnętrzne/Stas-bin/7414712add106b9653cf2922e2e81696.jpg" id="2_kd0b8"]
+[ext_resource type="Texture2D" uid="uid://cr1nyt2jdj0fc" path="res://Assety/Workers/Gosc.png" id="3_h5ton"]
 [ext_resource type="FontFile" uid="uid://caop6s0ilpmlu" path="res://Assety/Fonts/Pixelta 16px.ttf" id="4_17hp7"]
 [ext_resource type="Texture2D" uid="uid://d0wrq0eb27ayi" path="res://Assety/Bars/Czarnuch.png" id="5_dqm4w"]
 [ext_resource type="Texture2D" uid="uid://bt1ddr2pmmb1o" path="res://Assety/Bars/Czerwonuch.png" id="6_6mbcc"]
@@ -31,6 +31,7 @@ texture = ExtResource("8_usq7i")
 [sub_resource type="Theme" id="Theme_p1u0y"]
 
 [node name="WorkerCard" type="Control" unique_id=1656827393]
+texture_filter = 3
 custom_minimum_size = Vector2(712, 537)
 layout_mode = 3
 anchors_preset = 0
@@ -57,11 +58,13 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_top = -35.5
+offset_bottom = 35.5
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 45
 theme_override_constants/margin_top = 120
-theme_override_constants/margin_right = 40
+theme_override_constants/margin_right = 50
 theme_override_constants/margin_bottom = 40
 
 [node name="MainColumn" type="VBoxContainer" parent="Margin" unique_id=873358805]
@@ -77,10 +80,11 @@ custom_minimum_size = Vector2(200, 0)
 layout_mode = 2
 
 [node name="Portrait" type="TextureRect" parent="Margin/MainColumn/ContentRow/LeftContent" unique_id=204633035]
+texture_filter = 3
 custom_minimum_size = Vector2(140, 140)
 custom_maximum_size = Vector2(220, 220)
 layout_mode = 2
-texture = ExtResource("2_kd0b8")
+texture = ExtResource("3_h5ton")
 stretch_mode = 5
 
 [node name="PersonalInfo" type="VBoxContainer" parent="Margin/MainColumn/ContentRow/LeftContent" unique_id=1534595241]

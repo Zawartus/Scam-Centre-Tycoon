@@ -28,3 +28,4 @@ layout_mode = 2
 
 [node name="Select" type="Button" parent="VBoxContainer" unique_id=513815014]
 layout_mode = 2
+text = "Select"

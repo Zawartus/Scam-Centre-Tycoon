@@ -6,11 +6,17 @@ extends Node2D
 
 @export var worker_data: WorkerData
 
+@onready var catalog: Control = $Catalog_UI
+
+# sloty dla pracownikow z catalog_data
+var placing_furniture : FurnitureData
+@export var worker_slots: int = 0
 
 
-
-const OBJECT = preload("uid://dnrhquilka871") 
-
+#pop up menu
+@onready var furniture_menu: PopupMenu = $FurnitureMenu
+var placed_furniture: Array = []
+var selected_object
 
 
 var gridSize: Vector2
@@ -26,10 +32,40 @@ func _ready() -> void:
 	gridSize = Vector2(grid.cellWidth,grid.cellHeight)
 	grid_node_2d.hide()
 	workers.hide()
+	catalog.hide()
+	#poppupik
+	furniture_menu.add_item("Move", 0)
+	furniture_menu.add_item("Rotate", 1)
+	furniture_menu.add_item("Remove", 2)
 
-func _input(event: InputEvent) -> void:
+	furniture_menu.set_item_disabled(0, true)
+
+	furniture_menu.id_pressed.connect(_on_furniture_menu_pressed)
+
+func cancel_placement() -> void:
+	if is_instance_valid(object):
+		object.queue_free()
+
+	object = null
+	targetCell = null
+	objectCells = []
+	isValid = false
+
+	_reset_highlight()
+
+func _unhandled_input(event: InputEvent) -> void:
 	if Input.is_action_just_pressed("LeftMouse") and not object and not can_open_build_view:
-		var newPlacemnt = OBJECT.instantiate()
+		
+		var selected = CatalogManager.selected_furniture
+		
+		if selected == null:
+			return
+		placing_furniture = selected
+
+		var newPlacemnt = selected.furniture_scene.instantiate()
+		newPlacemnt.furniture_data = selected
+
+		
 		add_child(newPlacemnt)
 		newPlacemnt.global_position = get_global_mouse_position()
 		object = newPlacemnt
@@ -37,7 +73,7 @@ func _input(event: InputEvent) -> void:
 		_place_placement(objectCells)
 		
 		
-		WorkerManager.free_workers += 1
+		WorkerManager.free_workers += placing_furniture.worker_slots #dodawanie slota pracownika
 		print(WorkerManager.free_workers)
 
 
@@ -45,11 +81,14 @@ func _input(event: InputEvent) -> void:
 	if Input.is_action_just_pressed("B_Key") and can_open_build_view:
 		print("Building view was opened!")
 		can_open_build_view = false
+		catalog.show()
 		grid_node_2d.show()
+
 		
-		
-	elif Input.is_action_just_pressed("B_Key") and not can_open_build_view:
+	elif Input.is_action_just_pressed("B_Key") or Input.is_action_just_pressed("ESC_Key") and not can_open_build_view:
+		cancel_placement()
 		grid_node_2d.hide()
+		catalog.hide()
 		print("Closing building view!")
 		can_open_build_view = true
 		
@@ -59,15 +98,33 @@ func _input(event: InputEvent) -> void:
 		print("Emplyee view was opened!")
 		can_open_emplyee_view = false
 		
-	elif Input.is_action_just_pressed("V_Key") and not can_open_emplyee_view:
+	elif Input.is_action_just_pressed("V_Key") or Input.is_action_just_pressed("ESC_Key") and not can_open_emplyee_view:
+		
 		workers.hide()
+		
 		print("Closing emplyee view!")
 		can_open_emplyee_view = true
 		
-		
+	#obracanie
+	if event.is_action_pressed("R_Key"):
+		if object and not can_open_build_view:
+			object.flip_h = not object.flip_h
+
 	
 
 func _on_grid_gui_input(event: InputEvent) -> void:
+	
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			print("PPM wykryte!")
+			print("can_open_build_view: ", can_open_build_view)
+			print("object: ", object)
+
+			if not can_open_build_view and not object:
+				print("Otwieram menu!")
+				open_furniture_menu()
+				return
+	
 	if not object: return
 	
 	var newTargetCell = _get_target_cell()
@@ -79,14 +136,15 @@ func _on_grid_gui_input(event: InputEvent) -> void:
 		objectCells = _get_object_cells()
 		isValid = _check_and_highlight_cells(objectCells)
 
-	var center = targetCell.get_global_transform() * (targetCell.size / 2)
-	print("rect: ", object.rect.size, "  komórka: ", targetCell.size, "  cellWidth: ", grid.cellWidth)
+
 func _get_target_cell(_unused = null):
 	var local_mouse := grid.get_local_mouse_position()
 	for child:Control in grid.get_children():
 		if child.get_rect().has_point(local_mouse):
 			return child
-	pass # Replace with function body.
+	pass 
+
+
 
 func _reset_highlight():
 	for child:Control in grid.get_children():
@@ -121,14 +179,71 @@ func _check_and_highlight_cells(objectCells: Array):
 	
 	return isValid
 
+
 func _place_placement(objectCells):
-
-
+	object.occupied_cells = objectCells.duplicate()
 	object.set_on_place()
-	object = null
-	isValid = false
-	
+
+	placed_furniture.append(object)
+
 	for cell in objectCells:
 		cell.full = true
-		
+
+	WorkerManager.free_workers += object.furniture_data.worker_slots
+
+	object = null
+	isValid = false
+	targetCell = null
+
+	_reset_highlight()
+
+
+#popoup
+
+
+func open_furniture_menu() -> void:
+	for furniture in placed_furniture:
+		var mouse_pos = furniture.get_local_mouse_position()
+
+		if furniture.get_rect().has_point(mouse_pos):
+			selected_object = furniture
+
+			furniture_menu.position = Vector2i(
+				get_viewport().get_mouse_position()
+			)
+
+			furniture_menu.popup()
+			return
+
+
+func _on_furniture_menu_pressed(id: int) -> void:
+	if not is_instance_valid(selected_object):
+		return
+
+	match id:
+		0:
+			pass
+		1:
+			selected_object.flip_h = not selected_object.flip_h
+		2:
+			remove_furniture(selected_object)
+
+
+
+func remove_furniture(furniture) -> void:
+	var slots = furniture.furniture_data.worker_slots
+
+	if WorkerManager.free_workers < slots:
+		print("Not enough free workplaces!")
+		return
+
+	for cell in furniture.occupied_cells:
+		cell.full = false
+
+	WorkerManager.free_workers -= slots
+
+	placed_furniture.erase(furniture)
+	furniture.queue_free()
+
+	selected_object = null
 	_reset_highlight()

@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://dj35s28byxuvg"]
+
+[ext_resource type="Texture2D" uid="uid://bi2pt5egmsc2" path="res://Assety/Furnitures/tablepcchair.png" id="1_02rjk"]
+[ext_resource type="Script" uid="uid://nvx0ivonx7el" path="res://Sceny/Catalog/Furnitures/basic_desk.gd" id="2_frj1c"]
+
+[node name="Sprite2D" type="Sprite2D" unique_id=938540517]
+texture_filter = 3
+scale = Vector2(2, 2)
+texture = ExtResource("1_02rjk")
+script = ExtResource("2_frj1c")
