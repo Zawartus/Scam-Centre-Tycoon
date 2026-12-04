@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FurnitureData" format=3 uid="uid://c6q0pbk8qajmr"]
+
+[ext_resource type="PackedScene" uid="uid://dj35s28byxuvg" path="res://Sceny/Catalog/Furnitures/basic_desk.tscn" id="1_d86s0"]
+[ext_resource type="Texture2D" uid="uid://bi2pt5egmsc2" path="res://Assety/Furnitures/tablepcchair.png" id="2_ypocw"]
+[ext_resource type="Script" uid="uid://c3it115kvdtyx" path="res://Skrypty/Catalog/catalog_data.gd" id="3_hu1hq"]
+
+[resource]
+script = ExtResource("3_hu1hq")
+furniture_id = 1
+furniture_name = "Basic Desk"
+description = "Basic wooden desk for your worker"
+icon = ExtResource("2_ypocw")
+furniture_scene = ExtResource("1_d86s0")
+worker_slots = 1
+metadata/_custom_type_script = "uid://c3it115kvdtyx"

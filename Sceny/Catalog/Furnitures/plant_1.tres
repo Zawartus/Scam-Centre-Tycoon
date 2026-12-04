@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FurnitureData" format=3 uid="uid://dd44xoondd5ul"]
+
+[ext_resource type="PackedScene" uid="uid://cu0gdxwk5xdog" path="res://Sceny/Catalog/Furnitures/plant_1.tscn" id="1_ar3mi"]
+[ext_resource type="Texture2D" uid="uid://boj28un4rrgkm" path="res://Assety/Furnitures/plant.png" id="1_bkku7"]
+[ext_resource type="Script" uid="uid://c3it115kvdtyx" path="res://Skrypty/Catalog/catalog_data.gd" id="1_i88y6"]
+
+[resource]
+script = ExtResource("1_i88y6")
+furniture_id = 2
+furniture_name = "Plant"
+description = "Plant. Place it to make your slaves.. ekhm workers happier!"
+icon = ExtResource("1_bkku7")
+furniture_scene = ExtResource("1_ar3mi")
+category = "Decorations"
+metadata/_custom_type_script = "uid://c3it115kvdtyx"

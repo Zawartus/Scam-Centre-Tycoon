@@ -1,0 +1,68 @@
+[gd_scene format=3 uid="uid://c1ifogyqdfu0q"]
+
+[ext_resource type="Script" uid="uid://bmtvkhk8cmnv6" path="res://Sceny/Catalog/catalog_ui.gd" id="1_fwtwd"]
+[ext_resource type="PackedScene" uid="uid://dd27vtyd8lfqk" path="res://Sceny/Catalog/furniture_card.tscn" id="2_ep7yt"]
+
+[node name="Catalog_UI" type="Control" unique_id=48360079]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_fwtwd")
+furniture_card_scene = ExtResource("2_ep7yt")
+
+[node name="PanelContainer" type="PanelContainer" parent="." unique_id=1879756970]
+custom_minimum_size = Vector2(650, 350)
+layout_mode = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="MarginContainer" type="MarginContainer" parent="PanelContainer" unique_id=406586312]
+layout_mode = 2
+theme_override_constants/margin_left = 15
+theme_override_constants/margin_top = 15
+theme_override_constants/margin_right = 15
+theme_override_constants/margin_bottom = 15
+
+[node name="VBoxContainer" type="VBoxContainer" parent="PanelContainer/MarginContainer" unique_id=1475761021]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="PanelContainer/MarginContainer/VBoxContainer" unique_id=615698812]
+layout_mode = 2
+text = "Furniture Catalog"
+
+[node name="Categories" type="HBoxContainer" parent="PanelContainer/MarginContainer/VBoxContainer" unique_id=965287973]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="All" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Categories" unique_id=1943218443]
+layout_mode = 2
+text = "All"
+
+[node name="Desks" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Categories" unique_id=1645307408]
+layout_mode = 2
+text = "Desk"
+
+[node name="Chairs" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Categories" unique_id=413832413]
+layout_mode = 2
+text = "Chairs"
+
+[node name="Electronics" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Categories" unique_id=203888630]
+layout_mode = 2
+text = "Electronics"
+
+[node name="Decorations" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Categories" unique_id=523431674]
+layout_mode = 2
+text = "Decorations"
+
+[node name="ScrollContainer" type="ScrollContainer" parent="PanelContainer/MarginContainer/VBoxContainer" unique_id=253081803]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="GridContainer" type="GridContainer" parent="PanelContainer/MarginContainer/VBoxContainer/ScrollContainer" unique_id=2109127114]
+layout_mode = 2
+size_flags_horizontal = 3
+columns = 3

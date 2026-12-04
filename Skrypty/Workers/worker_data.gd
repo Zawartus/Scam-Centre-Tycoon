@@ -32,3 +32,5 @@ class_name WorkerData
 
 #wolni workerzy
 @export var free_workers: int = 0
+
+#

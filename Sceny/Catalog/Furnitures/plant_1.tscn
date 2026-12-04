@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://cu0gdxwk5xdog"]
+
+[ext_resource type="Texture2D" uid="uid://boj28un4rrgkm" path="res://Assety/Furnitures/plant.png" id="1_bo5nx"]
+[ext_resource type="Script" uid="uid://bcr2c10y5pycb" path="res://Sceny/Catalog/Furnitures/plant_1.gd" id="2_wsv0e"]
+
+[node name="Plant1" type="Sprite2D" unique_id=111818510]
+texture_filter = 3
+scale = Vector2(2, 2)
+texture = ExtResource("1_bo5nx")
+script = ExtResource("2_wsv0e")

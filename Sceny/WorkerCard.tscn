@@ -1,32 +1,37 @@
 [gd_scene format=3 uid="uid://cmtxfh7ihubk"]
 
 [ext_resource type="Script" uid="uid://do4k7gvpft5a0" path="res://Sceny/worker_card.gd" id="1_kd0b8"]
-[ext_resource type="Texture2D" uid="uid://lb4r6iahjkob" path="res://Assety zewnętrzne/Stas-bin/7414712add106b9653cf2922e2e81696.jpg" id="2_kd0b8"]
-[ext_resource type="Texture2D" uid="uid://dhwxfed771282" path="res://Assety/Workers/FIles.png" id="3_i7uc0"]
+[ext_resource type="Texture2D" uid="uid://0b35gubc4x1x" path="res://Assety/Workers/Teczka.png" id="2_h5ton"]
+[ext_resource type="Texture2D" uid="uid://cr1nyt2jdj0fc" path="res://Assety/Workers/Gosc.png" id="3_h5ton"]
+[ext_resource type="FontFile" uid="uid://caop6s0ilpmlu" path="res://Assety/Fonts/Pixelta 16px.ttf" id="4_17hp7"]
+[ext_resource type="Texture2D" uid="uid://d0wrq0eb27ayi" path="res://Assety/Bars/Czarnuch.png" id="5_dqm4w"]
+[ext_resource type="Texture2D" uid="uid://bt1ddr2pmmb1o" path="res://Assety/Bars/Czerwonuch.png" id="6_6mbcc"]
+[ext_resource type="Texture2D" uid="uid://btuho5cuab2pw" path="res://Assety/Bars/Zielonuch.png" id="7_pe6pr"]
+[ext_resource type="Texture2D" uid="uid://ienxb7auwnk3" path="res://Assety/Bars/Niebiski.png" id="8_usq7i"]
+[ext_resource type="Texture2D" uid="uid://bcgtedanx8vx0" path="res://Assety/Workers/przycisk.png" id="9_cgemy"]
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_te2uq"]
-bg_color = Color(0.86064917, 0.21792176, 0.1712758, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
-corner_detail = 13
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_g4v7s"]
+texture = ExtResource("5_dqm4w")
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ck6yy"]
-bg_color = Color(0, 0.7136749, 0.43291178, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_yf5fn"]
+texture = ExtResource("6_6mbcc")
 
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_vt31h"]
-bg_color = Color(0.051236287, 0.6561024, 0.85818696, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_57qmd"]
+texture = ExtResource("5_dqm4w")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_d0u6y"]
+texture = ExtResource("7_pe6pr")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_3gngh"]
+texture = ExtResource("5_dqm4w")
+
+[sub_resource type="StyleBoxTexture" id="StyleBoxTexture_fcnqv"]
+texture = ExtResource("8_usq7i")
+
+[sub_resource type="Theme" id="Theme_p1u0y"]
 
 [node name="WorkerCard" type="Control" unique_id=1656827393]
+texture_filter = 3
 custom_minimum_size = Vector2(712, 537)
 layout_mode = 3
 anchors_preset = 0
@@ -44,156 +49,169 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-texture = ExtResource("3_i7uc0")
+texture = ExtResource("2_h5ton")
 expand_mode = 1
 stretch_mode = 3
 
 [node name="Margin" type="MarginContainer" parent="." unique_id=420465201]
 layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
+anchors_preset = 15
+anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -18.0
-offset_top = -448.0
-offset_right = 951.3334
-offset_bottom = 81.33331
-grow_vertical = 0
-scale = Vector2(0.75, 0.75)
-theme_override_constants/margin_left = 85
-theme_override_constants/margin_top = 65
-theme_override_constants/margin_right = 45
-theme_override_constants/margin_bottom = 30
+offset_top = -35.5
+offset_bottom = 35.5
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 45
+theme_override_constants/margin_top = 120
+theme_override_constants/margin_right = 50
+theme_override_constants/margin_bottom = 40
 
 [node name="MainColumn" type="VBoxContainer" parent="Margin" unique_id=873358805]
 layout_mode = 2
 
-[node name="TopSection" type="HBoxContainer" parent="Margin/MainColumn" unique_id=307162522]
+[node name="ContentRow" type="HBoxContainer" parent="Margin/MainColumn" unique_id=307162522]
 layout_mode = 2
 size_flags_vertical = 3
+theme_override_constants/separation = 15
 
-[node name="LeftContent" type="VBoxContainer" parent="Margin/MainColumn/TopSection" unique_id=1253901380]
+[node name="LeftContent" type="VBoxContainer" parent="Margin/MainColumn/ContentRow" unique_id=1253901380]
+custom_minimum_size = Vector2(200, 0)
 layout_mode = 2
-size_flags_horizontal = 3
 
-[node name="Header" type="HBoxContainer" parent="Margin/MainColumn/TopSection/LeftContent" unique_id=744412178]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="Portrait" type="TextureRect" parent="Margin/MainColumn/TopSection/LeftContent/Header" unique_id=204633035]
-custom_minimum_size = Vector2(120, 120)
+[node name="Portrait" type="TextureRect" parent="Margin/MainColumn/ContentRow/LeftContent" unique_id=204633035]
+texture_filter = 3
+custom_minimum_size = Vector2(140, 140)
 custom_maximum_size = Vector2(220, 220)
 layout_mode = 2
-texture = ExtResource("2_kd0b8")
+texture = ExtResource("3_h5ton")
+stretch_mode = 5
 
-[node name="PersonalInfo" type="VBoxContainer" parent="Margin/MainColumn/TopSection/LeftContent/Header" unique_id=1534595241]
+[node name="PersonalInfo" type="VBoxContainer" parent="Margin/MainColumn/ContentRow/LeftContent" unique_id=1534595241]
 custom_minimum_size = Vector2(180, 0)
 layout_mode = 2
 
-[node name="Name" type="Label" parent="Margin/MainColumn/TopSection/LeftContent/Header/PersonalInfo" unique_id=1480500003]
+[node name="Name" type="Label" parent="Margin/MainColumn/ContentRow/LeftContent/PersonalInfo" unique_id=1480500003]
 layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("4_17hp7")
+theme_override_font_sizes/font_size = 22
 text = "Grzegorz Jakistam"
 
-[node name="Age" type="Label" parent="Margin/MainColumn/TopSection/LeftContent/Header/PersonalInfo" unique_id=483395955]
+[node name="Age" type="Label" parent="Margin/MainColumn/ContentRow/LeftContent/PersonalInfo" unique_id=483395955]
 layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("4_17hp7")
+theme_override_font_sizes/font_size = 22
 text = "Wiek: 25"
 
-[node name="Origin" type="Label" parent="Margin/MainColumn/TopSection/LeftContent/Header/PersonalInfo" unique_id=872405085]
+[node name="Origin" type="Label" parent="Margin/MainColumn/ContentRow/LeftContent/PersonalInfo" unique_id=872405085]
 layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("4_17hp7")
+theme_override_font_sizes/font_size = 22
 text = "Pochodznie: Polska, Podlasie"
 
-[node name="Work_position" type="Label" parent="Margin/MainColumn/TopSection/LeftContent/Header/PersonalInfo" unique_id=740375924]
+[node name="Work_position" type="Label" parent="Margin/MainColumn/ContentRow/LeftContent/PersonalInfo" unique_id=740375924]
 layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("4_17hp7")
+theme_override_font_sizes/font_size = 22
 text = "Obsługa klienta"
 
-[node name="Description" type="Label" parent="Margin/MainColumn/TopSection/LeftContent/Header" unique_id=1868513392]
+[node name="Description" type="Label" parent="Margin/MainColumn/ContentRow/LeftContent" unique_id=1868513392]
 layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("4_17hp7")
+theme_override_font_sizes/font_size = 22
 text = "\"Od dzieciaka marzylem zeby zostac pracownikem w 
  waszym call center!\""
+autowrap_mode = 2
 
-[node name="Stats" type="VBoxContainer" parent="Margin/MainColumn/TopSection/LeftContent" unique_id=1645519868]
+[node name="RightContent" type="VBoxContainer" parent="Margin/MainColumn/ContentRow" unique_id=1694443823]
 layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 15
 
-[node name="Hapiness" type="HBoxContainer" parent="Margin/MainColumn/TopSection/LeftContent/Stats" unique_id=288069075]
+[node name="Hapiness" type="VBoxContainer" parent="Margin/MainColumn/ContentRow/RightContent" unique_id=590738050]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="H_level" type="Label" parent="Margin/MainColumn/TopSection/LeftContent/Stats/Hapiness" unique_id=1868349913]
+[node name="H_level" type="Label" parent="Margin/MainColumn/ContentRow/RightContent/Hapiness" unique_id=1868349913]
+texture_filter = 3
 custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("4_17hp7")
+theme_override_font_sizes/font_size = 30
 text = "Szczęście"
+horizontal_alignment = 1
 
-[node name="H_bar" type="ProgressBar" parent="Margin/MainColumn/TopSection/LeftContent/Stats/Hapiness" unique_id=1858204440]
-custom_minimum_size = Vector2(0, 22)
+[node name="H_bar" type="ProgressBar" parent="Margin/MainColumn/ContentRow/RightContent/Hapiness" unique_id=1858204440]
+custom_minimum_size = Vector2(150, 20)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.9235167, 0.16720504, 0.18791172, 1)
-theme_override_styles/fill = SubResource("StyleBoxFlat_te2uq")
+theme_override_styles/background = SubResource("StyleBoxTexture_g4v7s")
+theme_override_styles/fill = SubResource("StyleBoxTexture_yf5fn")
 value = 80.0
 show_percentage = false
 
-[node name="Pressure" type="HBoxContainer" parent="Margin/MainColumn/TopSection/LeftContent/Stats" unique_id=644732191]
+[node name="Pressure" type="VBoxContainer" parent="Margin/MainColumn/ContentRow/RightContent" unique_id=1124995442]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Pressure_leve" type="Label" parent="Margin/MainColumn/TopSection/LeftContent/Stats/Pressure" unique_id=1842877498]
+[node name="Pressure_leve" type="Label" parent="Margin/MainColumn/ContentRow/RightContent/Pressure" unique_id=1842877498]
+texture_filter = 3
 custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("4_17hp7")
+theme_override_font_sizes/font_size = 30
 text = "Praca pod presją"
+horizontal_alignment = 1
 
-[node name="Pressure_level" type="ProgressBar" parent="Margin/MainColumn/TopSection/LeftContent/Stats/Pressure" unique_id=147416786]
-custom_minimum_size = Vector2(0, 22)
+[node name="Pressure_level" type="ProgressBar" parent="Margin/MainColumn/ContentRow/RightContent/Pressure" unique_id=147416786]
+texture_filter = 3
+custom_minimum_size = Vector2(150, 20)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_styles/fill = SubResource("StyleBoxFlat_ck6yy")
+theme_override_styles/background = SubResource("StyleBoxTexture_57qmd")
+theme_override_styles/fill = SubResource("StyleBoxTexture_d0u6y")
 value = 50.0
 show_percentage = false
 
-[node name="Persuasion" type="HBoxContainer" parent="Margin/MainColumn/TopSection/LeftContent/Stats" unique_id=1070633858]
+[node name="Persuasion" type="VBoxContainer" parent="Margin/MainColumn/ContentRow/RightContent" unique_id=346889862]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Persuasion_level" type="Label" parent="Margin/MainColumn/TopSection/LeftContent/Stats/Persuasion" unique_id=1372122192]
+[node name="Persuasion_level" type="Label" parent="Margin/MainColumn/ContentRow/RightContent/Persuasion" unique_id=1372122192]
 custom_minimum_size = Vector2(140, 0)
 layout_mode = 2
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+theme_override_fonts/font = ExtResource("4_17hp7")
+theme_override_font_sizes/font_size = 30
 text = "Siła preswazji"
+horizontal_alignment = 1
 
-[node name="Persuasion_bar" type="ProgressBar" parent="Margin/MainColumn/TopSection/LeftContent/Stats/Persuasion" unique_id=1066907538]
-custom_minimum_size = Vector2(0, 22)
+[node name="Persuasion_bar" type="ProgressBar" parent="Margin/MainColumn/ContentRow/RightContent/Persuasion" unique_id=1066907538]
+texture_filter = 3
+custom_minimum_size = Vector2(150, 20)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_styles/fill = SubResource("StyleBoxFlat_vt31h")
+theme_override_styles/background = SubResource("StyleBoxTexture_3gngh")
+theme_override_styles/fill = SubResource("StyleBoxTexture_fcnqv")
 value = 30.0
 show_percentage = false
 
-[node name="BottomRow" type="HBoxContainer" parent="Margin/MainColumn" unique_id=489314906]
+[node name="HireText" type="Label" parent="Margin/MainColumn/ContentRow/RightContent" unique_id=365958188]
 layout_mode = 2
 
-[node name="Control" type="Control" parent="Margin/MainColumn/BottomRow" unique_id=645833222]
-layout_mode = 2
-
-[node name="Hire" type="PanelContainer" parent="Margin/MainColumn/BottomRow" unique_id=1052488645]
-custom_minimum_size = Vector2(145, 0)
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="HireColumn" type="VBoxContainer" parent="Margin/MainColumn/BottomRow/Hire" unique_id=1167817725]
-custom_minimum_size = Vector2(145, 0)
-layout_mode = 2
-
-[node name="Button" type="Button" parent="Margin/MainColumn/BottomRow/Hire/HireColumn" unique_id=850188411]
-custom_minimum_size = Vector2(0, 55)
+[node name="HireButton" type="TextureButton" parent="Margin/MainColumn/ContentRow/RightContent" unique_id=999207640]
+texture_filter = 3
+custom_minimum_size = Vector2(0, 50)
 layout_mode = 2
 size_flags_vertical = 3
-text = "Zatrudnij"
-
-[node name="Spacer" type="Control" parent="Margin/MainColumn/BottomRow/Hire/HireColumn" unique_id=1483317165]
-visible = false
-layout_mode = 2
-size_flags_vertical = 3
-
-[node name="Salary" type="Label" parent="Margin/MainColumn/BottomRow/Hire/HireColumn" unique_id=632701180]
-custom_minimum_size = Vector2(0, 55)
-layout_mode = 2
-text = "1500"
-horizontal_alignment = 1
-vertical_alignment = 1
+theme = SubResource("Theme_p1u0y")
+texture_normal = ExtResource("9_cgemy")
+stretch_mode = 5
