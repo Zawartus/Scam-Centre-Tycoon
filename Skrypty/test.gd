@@ -13,10 +13,20 @@ var placing_furniture : FurnitureData
 @export var worker_slots: int = 0
 
 
+
 #pop up menu
 @onready var furniture_menu: PopupMenu = $FurnitureMenu
 var placed_furniture: Array = []
 var selected_object
+var assigned_workers: Array[WorkerData] = []
+var worker_menu_choices: Dictionary = {}
+
+
+#przenoszenie mebli
+var moving_furniture: bool = false
+var previous_position: Vector2
+var previous_cells: Array = []
+var previous_flip_h: bool
 
 
 var gridSize: Vector2
@@ -33,18 +43,33 @@ func _ready() -> void:
 	grid_node_2d.hide()
 	workers.hide()
 	catalog.hide()
+	WorkerManager.employees_changed.connect(_on_employees_changed)
 	#poppupik
-	furniture_menu.add_item("Move", 0)
-	furniture_menu.add_item("Rotate", 1)
-	furniture_menu.add_item("Remove", 2)
 
-	furniture_menu.set_item_disabled(0, true)
+
 
 	furniture_menu.id_pressed.connect(_on_furniture_menu_pressed)
 
+
 func cancel_placement() -> void:
 	if is_instance_valid(object):
-		object.queue_free()
+
+		if moving_furniture:
+			# Przywracanie starego mebla
+			object.global_position = previous_position
+			object.flip_h = previous_flip_h
+			object.occupied_cells = previous_cells.duplicate()
+			object.set_on_place()
+
+			for cell in previous_cells:
+				cell.full = true
+
+		else:
+			# Usuwanie nowego, niepostawionego mebla
+			object.queue_free()
+
+	moving_furniture = false
+	previous_cells.clear()
 
 	object = null
 	targetCell = null
@@ -52,6 +77,7 @@ func cancel_placement() -> void:
 	isValid = false
 
 	_reset_highlight()
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if Input.is_action_just_pressed("LeftMouse") and not object and not can_open_build_view:
@@ -83,7 +109,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		can_open_build_view = false
 		catalog.show()
 		grid_node_2d.show()
-
+	
+	
+	
 		
 	elif Input.is_action_just_pressed("B_Key") or Input.is_action_just_pressed("ESC_Key") and not can_open_build_view:
 		cancel_placement()
@@ -180,25 +208,32 @@ func _check_and_highlight_cells(objectCells: Array):
 	return isValid
 
 
-func _place_placement(objectCells):
-	object.occupied_cells = objectCells.duplicate()
+
+func _place_placement(cells: Array) -> void:
+	object.occupied_cells = cells.duplicate()
 	object.set_on_place()
 
-	placed_furniture.append(object)
-
-	for cell in objectCells:
+	for cell in cells:
 		cell.full = true
 
-	WorkerManager.free_workers += object.furniture_data.worker_slots
+	# Tylko przy stawianiu NOWEGO mebla
+	if not moving_furniture:
+		placed_furniture.append(object)
+		WorkerManager.free_workers += object.furniture_data.worker_slots
+
+	moving_furniture = false
+	previous_cells.clear()
 
 	object = null
 	isValid = false
 	targetCell = null
+	objectCells = []
 
 	_reset_highlight()
 
 
-#popoup
+#popoup i funckje popoupu
+
 
 
 func open_furniture_menu() -> void:
@@ -208,6 +243,8 @@ func open_furniture_menu() -> void:
 		if furniture.get_rect().has_point(mouse_pos):
 			selected_object = furniture
 
+			refresh_furniture_menu()
+
 			furniture_menu.position = Vector2i(
 				get_viewport().get_mouse_position()
 			)
@@ -216,18 +253,78 @@ func open_furniture_menu() -> void:
 			return
 
 
+
+func assign_employee(worker: WorkerData) -> void:
+	if selected_object.has_worker():
+		return
+
+	if assigned_workers.has(worker):
+		return
+
+	if not WorkerManager.employees.has(worker):
+		return
+
+	selected_object.assign_worker(worker)
+	assigned_workers.append(worker)
+
+	print("Assigned: ", worker.employee_name)
+
+
+
+func unassign_employee() -> void:
+	if not selected_object.has_worker():
+		return
+
+	assigned_workers.erase(selected_object.assigned_worker)
+	selected_object.unassign_worker()
+
+	print("Employee unassigned!")
+
+
+
 func _on_furniture_menu_pressed(id: int) -> void:
 	if not is_instance_valid(selected_object):
 		return
 
 	match id:
 		0:
-			pass
+			move_furniture(selected_object)
 		1:
 			selected_object.flip_h = not selected_object.flip_h
 		2:
 			remove_furniture(selected_object)
+		3:
+			unassign_employee()
+		_:
+			if worker_menu_choices.has(id):
+				assign_employee(worker_menu_choices[id])
 
+
+
+func move_furniture(furniture) -> void:
+	moving_furniture = true
+
+	#zapisujemy stara pozycje
+	previous_position = furniture.global_position
+	previous_cells = furniture.occupied_cells.duplicate()
+	previous_flip_h = furniture.flip_h
+
+	#Zwalnianie starych komorek
+	for cell in previous_cells:
+		cell.full = false
+
+	furniture.occupied_cells.clear()
+
+	# Przekazanie mebla do systemu budowania
+	object = furniture
+	object.modulate.a = 0.5
+
+	targetCell = null
+	objectCells = []
+	isValid = false
+	selected_object = null
+
+	_reset_highlight()
 
 
 func remove_furniture(furniture) -> void:
@@ -247,3 +344,60 @@ func remove_furniture(furniture) -> void:
 
 	selected_object = null
 	_reset_highlight()
+
+
+func refresh_furniture_menu() -> void:
+	
+	
+	furniture_menu.clear()
+	worker_menu_choices.clear()
+
+	furniture_menu.add_item("Move", 0)
+	furniture_menu.add_item("Rotate", 1)
+	furniture_menu.add_item("Remove", 2)
+
+	if selected_object.furniture_data.worker_slots <= 0:
+		return
+
+	if selected_object.has_worker():
+		furniture_menu.add_separator()
+		furniture_menu.add_item(
+			"Unassign: " + selected_object.assigned_worker.employee_name,
+			3
+		)
+	else:
+		furniture_menu.add_separator("Assign employee")
+
+		var id = 100
+
+		for worker in WorkerManager.employees:
+			if assigned_workers.has(worker):
+				continue
+
+			furniture_menu.add_item(worker.employee_name, id)
+			worker_menu_choices[id] = worker
+			id += 1
+
+		if worker_menu_choices.is_empty():
+			furniture_menu.add_item("No available employees", 4)
+			furniture_menu.set_item_disabled(
+				furniture_menu.get_item_index(4), true
+			)
+
+
+
+func _on_employees_changed() -> void:
+	for furniture in placed_furniture:
+		if not is_instance_valid(furniture):
+			continue
+
+		if not furniture.has_worker():
+			continue
+
+		var worker = furniture.assigned_worker
+
+		if not WorkerManager.employees.has(worker):
+			assigned_workers.erase(worker)
+			furniture.unassign_worker()
+
+			print("Employee removed from workplace!")
