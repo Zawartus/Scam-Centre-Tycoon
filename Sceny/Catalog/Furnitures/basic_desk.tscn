@@ -8,3 +8,4 @@ texture_filter = 3
 scale = Vector2(2, 2)
 texture = ExtResource("1_02rjk")
 script = ExtResource("2_frj1c")
+rect = Rect2(0, 0, 80, 80)

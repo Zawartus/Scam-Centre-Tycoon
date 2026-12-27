@@ -7,9 +7,10 @@
 [resource]
 script = ExtResource("1_i88y6")
 furniture_id = 2
-furniture_name = "Plant"
-description = "Plant. Place it to make your slaves.. ekhm workers happier!"
+furniture_name = "Roślina"
+description = "Dodaje 10 punktów komfortu w promieniu 350 jednostek."
 icon = ExtResource("1_bkku7")
 furniture_scene = ExtResource("1_ar3mi")
 category = "Decorations"
+comfort_bonus = 10
 metadata/_custom_type_script = "uid://c3it115kvdtyx"

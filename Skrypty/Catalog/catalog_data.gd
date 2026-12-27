@@ -15,3 +15,6 @@ class_name FurnitureData
 var category: String = "Desks"
 
 @export var worker_slots: int = 0
+
+@export_range(-100, 100) var comfort_bonus: int = 0
+@export_range(0.0, 2000.0, 1.0, "or_greater") var comfort_radius: float = 350.0

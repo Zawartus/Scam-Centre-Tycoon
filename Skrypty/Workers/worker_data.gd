@@ -19,8 +19,25 @@ class_name WorkerData
 @export_range(0, 100) var sila_perswazji: int = 50
 @export_range(0, 100) var hapiness: int = 50
 
+# Specjalizacja decyduje o tym, którą umiejętność rozwija praktyka.
+const SPECIALTIES := ["Opanowanie", "Komunikatywność", "Wszechstronność"]
+const STEPS_PER_LEVEL := 12
+@export_range(0, 2) var specialty := 2
+@export var work_steps := 0
+
+func level() -> int:
+	return 1 + floori(float(work_steps) / STEPS_PER_LEVEL)
+
+
+func _practice() -> void:
+	work_steps += 1
+	if work_steps % STEPS_PER_LEVEL == 0:
+		praca_pod_presja = mini(100, praca_pod_presja + [2, 0, 1][specialty])
+		sila_perswazji = mini(100, sila_perswazji + [0, 2, 1][specialty])
+
+
 # Potrzeby
-@export_range(0, 100) var komfort: float = 100.0
+@export_range(0, 100) var komfort: float = 0.0
 @export_range(0, 100) var energy: float = 100.0
 
 # Finanse
@@ -30,7 +47,19 @@ class_name WorkerData
 @export var is_hired: bool = false
 @export var workplace_id: int = -1
 
-#wolni workerzy
-@export var free_workers: int = 0
+func has_workplace() -> bool:
+	return workplace_id >= 0
 
-#
+func advance_stats(at_work: bool) -> void:
+	if at_work:
+		_practice()
+	energy = clampf(energy + (-2.0 if at_work else 3.0), 0.0, 100.0)
+
+	var happiness_delta := 0
+	if komfort >= 70.0:
+		happiness_delta += 1
+	elif komfort < 50.0:
+		happiness_delta -= 1
+	if energy < 30.0:
+		happiness_delta -= 1
+	hapiness = clampi(hapiness + happiness_delta, 0, 100)
