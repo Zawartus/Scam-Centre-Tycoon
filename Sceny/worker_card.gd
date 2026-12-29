@@ -1,80 +1,172 @@
-
 extends Control
 
+signal break_requested(worker: WorkerData)
+signal assignment_requested(worker: WorkerData)
+const FolderCover = preload("res://Sceny/Workers/folder_cover.gd")
+const UI = preload("res://Skrypty/ui_style.gd")
+const Portrait = preload("res://Skrypty/Workers/portrait.gd")
+const FOLDER = preload("res://Assety/Workers/Teczka.png")
+const BACK_FOLDER = preload("res://Assety/Workers/FIles.png")
+const FOLDER_REGION := Rect2(130, 248, 712, 537)
+const BLACK_BAR = preload("res://Assety/Bars/Czarnuch.png")
+const BLUE_BAR = preload("res://Assety/Bars/Niebiski.png")
+const GREEN_BAR = preload("res://Assety/Bars/Zielonuch.png")
+const RED_BAR = preload("res://Assety/Bars/Czerwonuch.png")
+const GRAY := Color("5e5543")
+
 var worker_data: WorkerData
-var is_candidate: bool = true
+var is_candidate := true
+var cover := FolderCover.new()
+@onready var portrait: TextureRect = $Portrait
+@onready var name_worker: Label = $Name
+@onready var needs: Label = $Needs
+@onready var h_bar: ProgressBar = $H_bar
+@onready var pressure_level: ProgressBar = $Pressure_level
+@onready var persuasion_bar: ProgressBar = $Persuasion_bar
+@onready var hire_button: Button = $HireButton
+@onready var hire_text: Label = $HireText
+@onready var fire_button: Button = $FireButton
+@onready var rest_button: Button = $RestButton
 
 
-
-# Dane osobowe
-@onready var name_worker: Label = $Margin/MainColumn/ContentRow/LeftContent/PersonalInfo/Name
-
-@onready var age: Label = $Margin/MainColumn/ContentRow/LeftContent/PersonalInfo/Age
-
-@onready var origin: Label = $Margin/MainColumn/ContentRow/LeftContent/PersonalInfo/Origin
-
-@onready var work_position: Label = $Margin/MainColumn/ContentRow/LeftContent/PersonalInfo/Work_position
-
-# Opis i portret
-
-
-@onready var portrait: TextureRect = $Margin/MainColumn/ContentRow/LeftContent/Portrait
-
-@onready var description: Label = $Margin/MainColumn/ContentRow/LeftContent/Description
-
-# Statystyki
-@onready var h_bar: ProgressBar = $Margin/MainColumn/ContentRow/RightContent/Hapiness/H_bar
-
-@onready var pressure_level: ProgressBar = $Margin/MainColumn/ContentRow/RightContent/Pressure/Pressure_level
-
-@onready var persuasion_bar: ProgressBar = $Margin/MainColumn/ContentRow/RightContent/Persuasion/Persuasion_bar
-
-# Zatrudnianie
-@onready var hire_button: TextureButton = $Margin/MainColumn/ContentRow/RightContent/HireButton
-
-#@onready var salary: Label = $Margin/MainColumn/BottomRow/Hire/HireColumn/Salary USUNAC
+func _draw() -> void:
+	# Wszystkie warstwy korzystają z takiego samego wycinka oryginalnego płótna.
+	for offset in [Vector2(88, -42), Vector2(44, -21)]:
+		draw_texture_rect_region(BACK_FOLDER, Rect2(offset, FOLDER_REGION.size), FOLDER_REGION)
+	draw_texture_rect_region(FOLDER, Rect2(Vector2.ZERO, FOLDER_REGION.size), FOLDER_REGION)
+	if is_candidate:
+		for x in range(348, 617, 8):
+			draw_rect(Rect2(x, 490, 6, 4), Color("b9b49b"))
 
 
 func _ready() -> void:
-	hire_button.pressed.connect(_on_action_button_pressed)
-	update_ui()
+	texture_filter = TEXTURE_FILTER_NEAREST
+	UI.font($File, 20, Color("4a412f"))
+	UI.font(name_worker, 24, UI.INK)
+	UI.font($Work_position, 20, UI.INK)
+	UI.font($Description, 20, UI.INK)
+	UI.font($Age, 20, UI.INK)
+	UI.font($Specialty, 20, GRAY)
+	UI.font($Level, 20, GRAY)
+	UI.font(hire_text, 20, GRAY)
+	UI.font(needs, 18, UI.INK)
+	for title in [$H_level, $Pressure_leve, $Persuasion_level]:
+		UI.font(title, 30, UI.INK)
+	_style_meter(pressure_level, BLUE_BAR)
+	_style_meter(persuasion_bar, GREEN_BAR)
+	_style_meter(h_bar, RED_BAR)
+	$Experience.add_theme_stylebox_override("background", UI.box(Color("dedbcc"), Color.TRANSPARENT, 0))
+	$Experience.add_theme_stylebox_override("fill", UI.box(Color("a78a50"), Color.TRANSPARENT, 0))
+	UI.button(hire_button, Color.TRANSPARENT, GRAY, 24)
+	for state in ["normal", "disabled"]:
+		hire_button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	hire_button.add_theme_stylebox_override("hover", UI.box(Color("e5ddc1")))
+	hire_button.add_theme_stylebox_override("pressed", UI.box(Color("d6c6a0")))
+	hire_button.add_theme_color_override("font_disabled_color", Color("8c846d"))
+	UI.button(rest_button, UI.BLUE)
+	UI.button(fire_button, Color("eedad0"), Color("923d36"))
+	hire_button.pressed.connect(_on_hire_pressed)
+	fire_button.pressed.connect(_on_fire_pressed)
+	rest_button.pressed.connect(_on_rest_pressed)
+	add_child(cover)
+	visibility_changed.connect(_on_card_visibility_changed)
+	WorkerManager.worker_stats_changed.connect(_update_employee_stats)
+
+
+func _on_card_visibility_changed() -> void:
+	if not worker_data or not is_visible_in_tree():
+		cover.finish()
+		return
+	_update_actions()
+	cover.open_file(worker_data)
+
+
+func _style_meter(bar: ProgressBar, texture: Texture2D) -> void:
+	bar.texture_filter = TEXTURE_FILTER_NEAREST
+	for state in ["background", "fill"]:
+		var style := StyleBoxTexture.new()
+		style.texture = texture if state == "fill" else BLACK_BAR
+		style.set_content_margin_all(0)
+		bar.add_theme_stylebox_override(state, style)
+	UI.font(get_node(String(bar.name) + "Value"), 20, GRAY)
 
 
 func setup(worker: WorkerData, candidate: bool) -> void:
 	worker_data = worker
 	is_candidate = candidate
+	queue_redraw()
+	$File.text = ("KANDYDAT" if candidate else "PRACOWNIK") + "  /  %03d" % worker.employee_id
+	name_worker.text = worker.employee_name
+	var age_unit := "lata" if worker.age % 10 in [2,3,4] and worker.age % 100 not in [12,13,14] else "lat"
+	$Age.text = "%d %s  /  %s" % [worker.age, age_unit, worker.origin]
+	$Work_position.text = "Obsługa klienta" if worker.job == "Caller" else worker.job
+	$Description.text = "„%s”" % worker.description
+	$Specialty.text = WorkerData.SPECIALTIES[worker.specialty]
+	portrait.texture = Portrait.new().make(worker)
+	needs.visible = not candidate
+	hire_text.visible = candidate
+	hire_button.visible = candidate
+	fire_button.visible = not candidate
+	rest_button.visible = not candidate
+	fire_button.tooltip_text = "Zwolnij: " + worker.employee_name
+	_update_stats()
+	_update_actions()
+	if is_visible_in_tree():
+		cover.open_file(worker)
 
-	if is_node_ready():
-		update_ui()
+
+func _update_employee_stats() -> void:
+	if not is_candidate and worker_data:
+		_update_stats()
 
 
-func update_ui() -> void:
-	if worker_data == null:
-		return
-
-	name_worker.text = worker_data.employee_name
-	age.text  = "Wiek: %d" % worker_data.age
-	origin.text = "Pochodzenie: " + worker_data.origin
-	work_position.text = worker_data.job
-	description.text = worker_data.description
-	
-	#obrazek
-	portrait.texture = worker_data.portrait
-	
-	#staty
-	h_bar.value = worker_data.hapiness
-	pressure_level.value = worker_data.praca_pod_presja
-	persuasion_bar.value = worker_data.sila_perswazji
-	
-	#if is_candidate:
-		#hire_button.text = "Zatrudnij"
-	#else: hire_button.text = "Zwolnij"
-
-func _on_action_button_pressed() -> void:
-	if worker_data == null:
-		return
-
+func _update_stats() -> void:
+	var w := worker_data
+	h_bar.value = w.hapiness
+	pressure_level.value = w.praca_pod_presja
+	persuasion_bar.value = w.sila_perswazji
+	for bar in [h_bar, pressure_level, persuasion_bar]:
+		get_node(String(bar.name) + "Value").text = str(int(bar.value))
+	var progress := w.work_steps % WorkerData.STEPS_PER_LEVEL
+	$Level.text = "Poz. %d     %d / %d XP" % [w.level(), progress, WorkerData.STEPS_PER_LEVEL]
+	$Experience.max_value = WorkerData.STEPS_PER_LEVEL
+	$Experience.value = progress
 	if is_candidate:
+		return
+	rest_button.text = "Daj przerwę" if w.has_workplace() else "Wybierz biurko"
+	rest_button.tooltip_text = "Odłącz od biurka i rozpocznij przerwę" if w.has_workplace() else "Wybierz wolne stanowisko na planie biura"
+	var status := "Pracuje przy biurku %d" % w.workplace_id if w.has_workplace() else "Odpoczywa"
+	if w.is_tired():
+		status += "  •  Niska energia"
+	needs.add_theme_color_override("font_color", Color("9b402c") if w.is_tired() else UI.INK)
+	needs.text = status + "\nEnergia  %d/100     Komfort  %d/100" % [roundi(w.energy), roundi(w.komfort)]
+
+
+func _update_actions() -> void:
+	if not is_node_ready() or not worker_data or not is_candidate:
+		return
+	hire_button.disabled = WorkerManager.free_workers == 0
+	var growth: String = ["+2 do pracy pod presją", "+2 do siły perswazji", "+1 do obu umiejętności"][worker_data.specialty]
+	hire_text.text = "Po awansie  " + growth
+	if hire_button.disabled:
+		hire_text.text += "\nBrak etatów. Postaw biurko."
+	hire_button.text = "Podpisz i zatrudnij"
+
+
+func _on_hire_pressed() -> void:
+	if worker_data != null and is_candidate:
 		WorkerManager.hire_worker(worker_data)
+
+
+func _on_rest_pressed() -> void:
+	if is_candidate or not worker_data or not WorkerManager.employees.has(worker_data):
+		return
+	if worker_data.has_workplace():
+		break_requested.emit(worker_data)
 	else:
+		assignment_requested.emit(worker_data)
+
+
+func _on_fire_pressed() -> void:
+	if worker_data != null and not is_candidate:
 		WorkerManager.fire_worker(worker_data)

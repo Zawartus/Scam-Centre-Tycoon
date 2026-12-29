@@ -1,27 +1,46 @@
-
 extends Control
 
+signal close_requested
+const UI = preload("res://Skrypty/ui_style.gd")
 @export var furniture_card_scene: PackedScene
-
-@onready var furniture_list: GridContainer = $PanelContainer/MarginContainer/VBoxContainer/ScrollContainer/GridContainer
-
-@onready var categories: HBoxContainer = $PanelContainer/MarginContainer/VBoxContainer/Categories
-
-var selected_category: String = "All"
+@onready var column: VBoxContainer = $PanelContainer/MarginContainer/VBoxContainer
+@onready var furniture_list: GridContainer = column.get_node("ScrollContainer/GridContainer")
+@onready var categories: HBoxContainer = column.get_node("Categories")
+var selected_category := "All"
 
 
 func _ready() -> void:
-	categories.get_node("All").pressed.connect(filter_category.bind("All"))
-	categories.get_node("Desks").pressed.connect(filter_category.bind("Desks"))
-	categories.get_node("Chairs").pressed.connect(filter_category.bind("Chairs"))
-	categories.get_node("Electronics").pressed.connect(filter_category.bind("Electronics"))
-	categories.get_node("Decorations").pressed.connect(filter_category.bind("Decorations"))
-
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	resized.connect(_position_catalog)
+	UI.panel($PanelContainer)
+	UI.font(column.get_node("Title"), 24, UI.TEXT)
+	UI.font(column.get_node("Info"), 16, UI.TEXT)
+	var close: Button = column.get_node("Title/Close")
+	UI.button(close, UI.TILE, UI.TEXT, 18)
+	close.pressed.connect(func(): close_requested.emit())
+	for b in categories.get_children():
+		var category := String(b.name)
+		b.visible = category == "All" or CatalogManager.furniture_list.any(
+			func(item: FurnitureData): return item.category == category)
+		b.custom_minimum_size = Vector2(0, 32)
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.size_flags_stretch_ratio = b.text.length() + 3.0
+		b.pressed.connect(filter_category.bind(category))
 	refresh_catalog()
+	_position_catalog.call_deferred()
+
+
+func _position_catalog() -> void:
+	$PanelContainer.position = Vector2(size.x - 302, 68)
+	$PanelContainer.size = Vector2(286, size.y - 136)
 
 
 func filter_category(category: String) -> void:
 	selected_category = category
+	var item := CatalogManager.selected_furniture
+	if item and category != "All" and item.category != category:
+		CatalogManager.clear_selection()
+	column.get_node("ScrollContainer").scroll_vertical = 0
 	refresh_catalog()
 
 
@@ -29,15 +48,28 @@ func refresh_catalog() -> void:
 	for child in furniture_list.get_children():
 		furniture_list.remove_child(child)
 		child.queue_free()
-
-	if furniture_card_scene == null:
-		push_warning("Brak sceny FurnitureCard!")
-		return
-
+	for b in categories.get_children():
+		var selected: bool = b.name == selected_category
+		UI.button(b, UI.SKY if selected else UI.TILE, UI.DEEP if selected else UI.TEXT, 14)
 	for furniture in CatalogManager.furniture_list:
 		if selected_category != "All" and furniture.category != selected_category:
 			continue
-
 		var card = furniture_card_scene.instantiate()
 		furniture_list.add_child(card)
 		card.setup(furniture)
+	refresh_selection()
+
+
+func refresh_selection() -> void:
+	for card in furniture_list.get_children():
+		card.show_selection(card.furniture_data == CatalogManager.selected_furniture)
+	show_preview()
+
+
+func show_preview(message := "", tint := UI.TEXT) -> void:
+	var info: Label = column.get_node("Info")
+	var selected := CatalogManager.selected_furniture
+	if message.is_empty():
+		message = "Wybierz mebel, a potem pole." if not selected else "Wybrano: " + selected.furniture_name
+	info.text = message
+	info.add_theme_color_override("font_color", tint)

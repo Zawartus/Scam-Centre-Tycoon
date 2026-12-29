@@ -1,23 +1,55 @@
 extends PanelContainer
 
+const UI = preload("res://Skrypty/ui_style.gd")
 var furniture_data: FurnitureData
-
-@onready var icon: TextureRect = $VBoxContainer/Icon
-@onready var furniture_name: Label = $VBoxContainer/Name
-@onready var price: Label = $VBoxContainer/Price
-@onready var select_button: Button = $VBoxContainer/Select
-
+@onready var icon: TextureRect = $Row/Icon
+@onready var furniture_name: Label = $Row/Details/Name
+@onready var effect: Label = $Row/Details/Effect
+@onready var price: Label = $Row/Details/Action/Price
+@onready var select_button: Button = $Row/Details/Action/Select
 
 
 func _ready() -> void:
 	select_button.pressed.connect(_on_select_pressed)
+	UI.font(furniture_name, 18, UI.TEXT)
+	UI.font(price, 16, UI.GOLD)
+	UI.font(effect, 15, UI.MUTED)
+	mouse_default_cursor_shape = CURSOR_POINTING_HAND
+
+
+func _draw() -> void:
+	var p := Vector2(38, size.y * 0.5)
+	var points := PackedVector2Array([p+Vector2(-35,14), p+Vector2(0,0), p+Vector2(35,14), p+Vector2(0,30)])
+	draw_colored_polygon(points, Color("abcaff40"))
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event.is_action_pressed("LeftMouse"):
+		_on_select_pressed()
+		accept_event()
+
 
 func setup(furniture: FurnitureData) -> void:
 	furniture_data = furniture
-	
 	icon.texture = furniture.icon
 	furniture_name.text = furniture.furniture_name
-	price.text = "$" + str(furniture.price)
+	if furniture.worker_slots > 0:
+		effect.text = "+%d stanowisko" % furniture.worker_slots
+	elif furniture.comfort_bonus != 0:
+		effect.text = "%+d komfortu" % furniture.comfort_bonus
+	else:
+		effect.text = "Sprzęt biurowy"
+	price.text = "$%d" % furniture.price
+	tooltip_text = furniture.description
+
+
+func show_selection(selected: bool) -> void:
+	var bg := UI.box(UI.TILE if selected else UI.PANEL, UI.GOLD if selected else UI.EDGE, 4, 2)
+	bg.set_content_margin_all(7)
+	add_theme_stylebox_override("panel", bg)
+	UI.button(select_button, UI.GOLD if selected else UI.BLUE, UI.DEEP if selected else UI.TEXT, 16)
+	select_button.text = "Wybrano" if selected else "Wybierz"
+
 
 func _on_select_pressed() -> void:
 	CatalogManager.select_furniture(furniture_data)

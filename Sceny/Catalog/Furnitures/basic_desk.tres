@@ -7,8 +7,8 @@
 [resource]
 script = ExtResource("3_hu1hq")
 furniture_id = 1
-furniture_name = "Basic Desk"
-description = "Basic wooden desk for your worker"
+furniture_name = "Biurko z komputerem"
+description = "Jedno stanowisko pracy. Kliknij PPM, aby przydzielić osobę."
 icon = ExtResource("2_ypocw")
 furniture_scene = ExtResource("1_d86s0")
 worker_slots = 1

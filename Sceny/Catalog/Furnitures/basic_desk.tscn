@@ -5,6 +5,9 @@
 
 [node name="Sprite2D" type="Sprite2D" unique_id=938540517]
 texture_filter = 3
-scale = Vector2(2, 2)
+scale = Vector2(2.65, 2.65)
 texture = ExtResource("1_02rjk")
 script = ExtResource("2_frj1c")
+rect = Rect2(0, 0, 80, 80)
+floor_offset = 12
+shadow_radius = 28
