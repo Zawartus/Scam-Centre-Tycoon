@@ -19,11 +19,14 @@ config/icon="res://icon.svg"
 
 WorkerManager="*uid://bis031b6rof0g"
 ScamManager="*uid://cgi0gowib6ikm"
+
 CatalogManager="*uid://xuibj17pcunt"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]
 
+window/size/viewport_width=1280
+window/size/viewport_height=720
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
