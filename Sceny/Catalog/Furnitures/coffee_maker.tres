@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FurnitureData" format=3]
+
+[ext_resource type="PackedScene" path="res://Sceny/Catalog/Furnitures/coffee_maker.tscn" id="1_scene"]
+[ext_resource type="Texture2D" path="res://Assety/Furnitures/coffee_maker.png" id="2_icon"]
+[ext_resource type="Script" uid="uid://c3it115kvdtyx" path="res://Skrypty/Catalog/catalog_data.gd" id="3_data"]
+
+[resource]
+script = ExtResource("3_data")
+furniture_id = 4
+furniture_name = "Ekspres do kawy"
+description = "Dodaje 10 punktów komfortu przy biurkach w promieniu 350 jednostek."
+icon = ExtResource("2_icon")
+furniture_scene = ExtResource("1_scene")
+category = "Electronics"
+comfort_bonus = 10

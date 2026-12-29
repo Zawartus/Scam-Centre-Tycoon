@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://Skrypty/office.gd" id="office_view"]
 [ext_resource type="Script" path="res://Skrypty/office_backdrop.gd" id="office_bg"]
 [ext_resource type="Script" path="res://Skrypty/toolbar.gd" id="office_bar"]
+[ext_resource type="Script" path="res://Sceny/Workers/desk_picker.gd" id="picker"]
 
 [sub_resource type="Resource" id="Resource_jtbub"]
 script = ExtResource("2_mwjvl")
@@ -103,6 +104,14 @@ visible = false
 [node name="Furnitures" type="Node2D" parent="." unique_id=355961468]
 y_sort_enabled = true
 
+[node name="DeskPicker" type="Control" parent="HUD"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("picker")
+
 [node name="Toolbar" type="Control" parent="HUD"]
 anchors_preset = 15
 anchor_right = 1.0
@@ -110,7 +119,7 @@ anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("office_bar")
 
-[node name="FurnitureMenu" type="PopupMenu" parent="." unique_id=1212733573]
+[node name="FurnitureMenu" type="PopupMenu" parent="HUD" unique_id=1212733573]
 oversampling_override = 1.0
 visible = false
 

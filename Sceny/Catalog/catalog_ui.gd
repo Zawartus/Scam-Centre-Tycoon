@@ -13,8 +13,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(_position_catalog)
 	UI.panel($PanelContainer)
-	UI.font(column.get_node("Title"), 21, UI.TEXT, true)
-	UI.font(column.get_node("Info"), 13, UI.MUTED)
+	UI.font(column.get_node("Title"), 24, UI.TEXT)
+	UI.font(column.get_node("Info"), 16, UI.TEXT)
 	var close: Button = column.get_node("Title/Close")
 	UI.button(close, UI.TILE, UI.TEXT, 18)
 	close.pressed.connect(func(): close_requested.emit())
@@ -24,18 +24,23 @@ func _ready() -> void:
 			func(item: FurnitureData): return item.category == category)
 		b.custom_minimum_size = Vector2(0, 32)
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.size_flags_stretch_ratio = b.text.length() + 3.0
 		b.pressed.connect(filter_category.bind(category))
-	_position_catalog()
 	refresh_catalog()
+	_position_catalog.call_deferred()
 
 
 func _position_catalog() -> void:
-	$PanelContainer.position = Vector2(size.x - 302, 80)
-	$PanelContainer.size = Vector2(286, size.y - 142)
+	$PanelContainer.position = Vector2(size.x - 302, 68)
+	$PanelContainer.size = Vector2(286, size.y - 136)
 
 
 func filter_category(category: String) -> void:
 	selected_category = category
+	var item := CatalogManager.selected_furniture
+	if item and category != "All" and item.category != category:
+		CatalogManager.clear_selection()
+	column.get_node("ScrollContainer").scroll_vertical = 0
 	refresh_catalog()
 
 
@@ -45,7 +50,7 @@ func refresh_catalog() -> void:
 		child.queue_free()
 	for b in categories.get_children():
 		var selected: bool = b.name == selected_category
-		UI.button(b, UI.MINT if selected else UI.TILE, UI.DEEP if selected else UI.MUTED, 12)
+		UI.button(b, UI.SKY if selected else UI.TILE, UI.DEEP if selected else UI.TEXT, 14)
 	for furniture in CatalogManager.furniture_list:
 		if selected_category != "All" and furniture.category != selected_category:
 			continue
@@ -58,5 +63,13 @@ func refresh_catalog() -> void:
 func refresh_selection() -> void:
 	for card in furniture_list.get_children():
 		card.show_selection(card.furniture_data == CatalogManager.selected_furniture)
+	show_preview()
+
+
+func show_preview(message := "", tint := UI.TEXT) -> void:
+	var info: Label = column.get_node("Info")
 	var selected := CatalogManager.selected_furniture
-	column.get_node("Info").text = "Wybierz mebel, a potem pole." if not selected else "Wybrano: " + selected.furniture_name
+	if message.is_empty():
+		message = "Wybierz mebel, a potem pole." if not selected else "Wybrano: " + selected.furniture_name
+	info.text = message
+	info.add_theme_color_override("font_color", tint)

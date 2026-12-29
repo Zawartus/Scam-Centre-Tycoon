@@ -2,18 +2,18 @@
 
 [ext_resource type="Script" uid="uid://do4k7gvpft5a0" path="res://Sceny/worker_card.gd" id="1_kd0b8"]
 [node name="WorkerCard" type="Control" unique_id=1656827393]
-custom_minimum_size = Vector2(640, 404)
+custom_minimum_size = Vector2(800, 537)
 layout_mode = 3
-offset_right = 640.0
-offset_bottom = 404.0
+offset_right = 800.0
+offset_bottom = 537.0
 script = ExtResource("1_kd0b8")
 
 [node name="File" type="Label" parent="."]
 layout_mode = 0
-offset_left = 390.0
-offset_top = 0.0
-offset_right = 624.0
-offset_bottom = 37.0
+offset_left = 459.0
+offset_top = 6.0
+offset_right = 700.0
+offset_bottom = 54.0
 text = "AKTA  /  001"
 vertical_alignment = 1
 horizontal_alignment = 1
@@ -21,31 +21,31 @@ text_overrun_behavior = 3
 
 [node name="Portrait" type="TextureRect" parent="." unique_id=204633035]
 layout_mode = 0
-offset_left = 52.0
-offset_top = 91.0
-offset_right = 188.0
-offset_bottom = 227.0
+offset_left = 36.0
+offset_top = 81.0
+offset_right = 261.0
+offset_bottom = 322.0
 texture_filter = 1
 expand_mode = 1
 stretch_mode = 5
 
 [node name="Age" type="Label" parent="." unique_id=483395955]
 layout_mode = 0
-offset_left = 24.0
-offset_top = 239.0
-offset_right = 216.0
-offset_bottom = 263.0
+offset_left = 40.0
+offset_top = 355.0
+offset_right = 298.0
+offset_bottom = 379.0
 text = "Wiek"
 vertical_alignment = 1
-horizontal_alignment = 1
+horizontal_alignment = 0
 text_overrun_behavior = 3
 
 [node name="Specialty" type="Label" parent="."]
 layout_mode = 0
-offset_left = 24.0
-offset_top = 269.0
-offset_right = 216.0
-offset_bottom = 293.0
+offset_left = 311.0
+offset_top = 321.0
+offset_right = 668.0
+offset_bottom = 348.0
 text = "Specjalizacja"
 vertical_alignment = 1
 horizontal_alignment = 1
@@ -53,10 +53,10 @@ text_overrun_behavior = 3
 
 [node name="Level" type="Label" parent="."]
 layout_mode = 0
-offset_left = 24.0
-offset_top = 317.0
-offset_right = 216.0
-offset_bottom = 340.0
+offset_left = 316.0
+offset_top = 348.0
+offset_right = 651.0
+offset_bottom = 372.0
 text = "Poziom"
 vertical_alignment = 1
 horizontal_alignment = 1
@@ -64,18 +64,18 @@ text_overrun_behavior = 3
 
 [node name="Experience" type="ProgressBar" parent="."]
 layout_mode = 0
-offset_left = 48.0
-offset_top = 346.0
-offset_right = 193.0
-offset_bottom = 354.0
+offset_left = 320.0
+offset_top = 377.0
+offset_right = 646.0
+offset_bottom = 385.0
 show_percentage = false
 
 [node name="Name" type="Label" parent="." unique_id=1480500003]
 layout_mode = 0
-offset_left = 234.0
-offset_top = 68.0
-offset_right = 601.0
-offset_bottom = 103.0
+offset_left = 40.0
+offset_top = 327.0
+offset_right = 300.0
+offset_bottom = 353.0
 text = "Pracownik"
 vertical_alignment = 1
 horizontal_alignment = 0
@@ -83,10 +83,10 @@ text_overrun_behavior = 3
 
 [node name="Work_position" type="Label" parent="." unique_id=740375924]
 layout_mode = 0
-offset_left = 235.0
-offset_top = 104.0
-offset_right = 606.0
-offset_bottom = 126.0
+offset_left = 40.0
+offset_top = 380.0
+offset_right = 298.0
+offset_bottom = 404.0
 text = "Stanowisko"
 vertical_alignment = 1
 horizontal_alignment = 0
@@ -94,40 +94,42 @@ text_overrun_behavior = 3
 
 [node name="Description" type="Label" parent="." unique_id=1868513392]
 layout_mode = 0
-offset_left = 235.0
-offset_top = 133.0
-offset_right = 609.0
-offset_bottom = 157.0
+offset_left = 36.0
+offset_top = 412.0
+offset_right = 273.0
+offset_bottom = 496.0
 text = "Opis"
 vertical_alignment = 1
-horizontal_alignment = 0
+horizontal_alignment = 1
+autowrap_mode = 2
+max_lines_visible = 3
 text_overrun_behavior = 3
 
 [node name="H_level" type="Label" parent="." unique_id=1868349913]
 layout_mode = 0
-offset_left = 235.0
-offset_top = 173.0
-offset_right = 382.0
-offset_bottom = 196.0
+offset_left = 320.0
+offset_top = 242.0
+offset_right = 604.0
+offset_bottom = 278.0
 text = "Szczęście"
 vertical_alignment = 1
-horizontal_alignment = 0
+horizontal_alignment = 1
 text_overrun_behavior = 3
 
 [node name="H_bar" type="ProgressBar" parent="." unique_id=1858204440]
 layout_mode = 0
-offset_left = 379.0
-offset_top = 178.0
-offset_right = 553.0
-offset_bottom = 191.0
+offset_left = 320.0
+offset_top = 282.0
+offset_right = 646.0
+offset_bottom = 310.0
 show_percentage = false
 
 [node name="H_barValue" type="Label" parent="."]
 layout_mode = 0
-offset_left = 558.0
-offset_top = 173.0
-offset_right = 600.0
-offset_bottom = 196.0
+offset_left = 603.0
+offset_top = 242.0
+offset_right = 646.0
+offset_bottom = 278.0
 text = "50"
 vertical_alignment = 1
 horizontal_alignment = 2
@@ -135,29 +137,29 @@ text_overrun_behavior = 3
 
 [node name="Pressure_leve" type="Label" parent="." unique_id=1842877498]
 layout_mode = 0
-offset_left = 235.0
-offset_top = 203.0
-offset_right = 382.0
-offset_bottom = 226.0
+offset_left = 320.0
+offset_top = 82.0
+offset_right = 604.0
+offset_bottom = 118.0
 text = "Praca pod presją"
 vertical_alignment = 1
-horizontal_alignment = 0
+horizontal_alignment = 1
 text_overrun_behavior = 3
 
 [node name="Pressure_level" type="ProgressBar" parent="." unique_id=147416786]
 layout_mode = 0
-offset_left = 379.0
-offset_top = 208.0
-offset_right = 553.0
-offset_bottom = 221.0
+offset_left = 320.0
+offset_top = 122.0
+offset_right = 646.0
+offset_bottom = 150.0
 show_percentage = false
 
 [node name="Pressure_levelValue" type="Label" parent="."]
 layout_mode = 0
-offset_left = 558.0
-offset_top = 203.0
-offset_right = 600.0
-offset_bottom = 226.0
+offset_left = 603.0
+offset_top = 82.0
+offset_right = 646.0
+offset_bottom = 118.0
 text = "50"
 vertical_alignment = 1
 horizontal_alignment = 2
@@ -165,29 +167,29 @@ text_overrun_behavior = 3
 
 [node name="Persuasion_level" type="Label" parent="." unique_id=1372122192]
 layout_mode = 0
-offset_left = 235.0
-offset_top = 233.0
-offset_right = 382.0
-offset_bottom = 256.0
+offset_left = 320.0
+offset_top = 162.0
+offset_right = 604.0
+offset_bottom = 198.0
 text = "Siła perswazji"
 vertical_alignment = 1
-horizontal_alignment = 0
+horizontal_alignment = 1
 text_overrun_behavior = 3
 
 [node name="Persuasion_bar" type="ProgressBar" parent="." unique_id=1066907538]
 layout_mode = 0
-offset_left = 379.0
-offset_top = 238.0
-offset_right = 553.0
-offset_bottom = 251.0
+offset_left = 320.0
+offset_top = 202.0
+offset_right = 646.0
+offset_bottom = 230.0
 show_percentage = false
 
 [node name="Persuasion_barValue" type="Label" parent="."]
 layout_mode = 0
-offset_left = 558.0
-offset_top = 233.0
-offset_right = 600.0
-offset_bottom = 256.0
+offset_left = 603.0
+offset_top = 162.0
+offset_right = 646.0
+offset_bottom = 198.0
 text = "50"
 vertical_alignment = 1
 horizontal_alignment = 2
@@ -195,46 +197,46 @@ text_overrun_behavior = 3
 
 [node name="Needs" type="Label" parent="."]
 layout_mode = 0
-offset_left = 235.0
-offset_top = 264.0
-offset_right = 611.0
-offset_bottom = 318.0
+offset_left = 286.0
+offset_top = 389.0
+offset_right = 681.0
+offset_bottom = 441.0
 text = ""
 vertical_alignment = 1
-horizontal_alignment = 0
+horizontal_alignment = 1
 text_overrun_behavior = 3
 
 [node name="HireText" type="Label" parent="." unique_id=365958188]
 layout_mode = 0
-offset_left = 235.0
-offset_top = 264.0
-offset_right = 609.0
-offset_bottom = 318.0
+offset_left = 284.0
+offset_top = 388.0
+offset_right = 682.0
+offset_bottom = 439.0
 text = ""
 vertical_alignment = 1
-horizontal_alignment = 0
+horizontal_alignment = 1
 text_overrun_behavior = 3
 
 [node name="HireButton" type="Button" parent="." unique_id=999207640]
 layout_mode = 0
-offset_left = 235.0
-offset_top = 326.0
-offset_right = 600.0
-offset_bottom = 366.0
+offset_left = 320.0
+offset_top = 442.0
+offset_right = 646.0
+offset_bottom = 490.0
 text = "Zatrudnij"
 
 [node name="RestButton" type="Button" parent="."]
 layout_mode = 0
-offset_left = 235.0
-offset_top = 326.0
-offset_right = 409.0
-offset_bottom = 366.0
+offset_left = 306.0
+offset_top = 448.0
+offset_right = 520.0
+offset_bottom = 490.0
 text = "Daj przerwę"
 
 [node name="FireButton" type="Button" parent="."]
 layout_mode = 0
-offset_left = 423.0
-offset_top = 326.0
-offset_right = 600.0
-offset_bottom = 366.0
+offset_left = 534.0
+offset_top = 448.0
+offset_right = 662.0
+offset_bottom = 490.0
 text = "Zwolnij"

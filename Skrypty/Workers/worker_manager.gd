@@ -29,14 +29,51 @@ const LAST_NAMES := [
 	"Wrona", "Musiał", "Kowal", "Wójcik", "Kowalik", "Sowa", "Kot", "Gajda"
 ]
 const CITIES := ["Toruń", "Gdynia", "Lublin", "Opole", "Poznań", "Łódź", "Kraków", "Kielce"]
+# Orientacyjny wiek na zdjęciach. Kolejność odpowiada polom arkusza.
+const PORTRAIT_AGES := [25, 45, 28, 54, 35, 48, 34, 39, 26, 44, 28, 32, 55, 33, 25, 43]
+const LOWER_HALF_NAMES := ["Kasia", "Ola", "Ania", "Ewa", "Ada", "Zofia", "Maja", "Iga"]
 var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
-	# Losujemy osoby, zachowując trzy dotychczasowe oferty i ich stawki.
-	candidates.append(_generate_candidate("Caller", 120))
+	# Jak w pozostałych ofertach, umiejętności i specjalizacja są losowane.
+	var first := _generate_candidate("Caller", 120)
+	first.employee_name = WorkerData.FIRST_PROFILE.name
+	first.age = WorkerData.FIRST_PROFILE.age
+	first.description = WorkerData.FIRST_PROFILE.description
+	candidates.append(first)
 	candidates.append(_generate_candidate("Caller", 100))
 	candidates.append(_generate_candidate("Kierownik", 80))
+	fill_missing_portraits()
+
+
+func notify_stats_changed() -> void:
+	worker_stats_changed.emit()
+
+
+func fill_missing_portraits() -> void:
+	# Obsługuje także zapisy sprzed dodania portretów. Nie zużywa losowań symulacji.
+	var people := employees + candidates
+	var usage := PackedInt32Array()
+	usage.resize(PORTRAIT_AGES.size())
+	for person in people:
+		if person.portrait_slot >= 0:
+			usage[person.portrait_slot] += 1
+	for person in people:
+		if person.portrait_slot >= 0 or person.has_first_profile() or person.portrait:
+			continue
+		var first_name := person.employee_name.get_slice(" ", 0)
+		var start := 8 if first_name in LOWER_HALF_NAMES else 0
+		var best := start
+		var best_score := INF
+		for i in 8:
+			var slot: int = start + (person.employee_id + i) % 8
+			var score: int = usage[slot] * 100 + absi(PORTRAIT_AGES[slot] - person.age)
+			if score < best_score:
+				best_score = score
+				best = slot
+		person.portrait_slot = best
+		usage[best] += 1
 
 
 func _new_worker(job: String, salary: int) -> WorkerData:
@@ -90,6 +127,7 @@ func add_candidate(employee_name: String, job: String, praca_pod_presja: int, sa
 	worker.employee_name = employee_name
 	worker.praca_pod_presja = praca_pod_presja
 	candidates.append(worker)
+	fill_missing_portraits()
 	employees_changed.emit()
 
 
@@ -104,6 +142,7 @@ func hire_worker(worker: WorkerData) -> void:
 	candidates[index] = _generate_candidate(worker.job, worker.salary)
 	worker.is_hired = true
 	employees.append(worker)
+	fill_missing_portraits()
 	employees_changed.emit()
 
 

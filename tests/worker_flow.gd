@@ -33,8 +33,27 @@ func _place(data: FurnitureData, index: int) -> Sprite2D:
 	return game.placed_furniture.back()
 
 
+func _test_growth() -> void:
+	for specialty in WorkerData.SPECIALTIES.size():
+		var worker := WorkerData.new()
+		worker.specialty = specialty
+		for i in WorkerData.STEPS_PER_LEVEL - 1:
+			worker.advance_stats(true)
+		worker.advance_stats(false)
+		_check(worker.level() == 1 and worker.work_steps == WorkerData.STEPS_PER_LEVEL - 1, "Przerwa nie daje awansu")
+		worker.advance_stats(true)
+		var values := Vector2i(worker.praca_pod_presja, worker.sila_perswazji)
+		_check(worker.level() == 2 and values == [Vector2i(52, 50), Vector2i(50, 52), Vector2i(51, 51)][specialty], "Awans zgodny ze specjalizacją")
+		worker.praca_pod_presja = 100
+		worker.sila_perswazji = 100
+		for i in WorkerData.STEPS_PER_LEVEL:
+			worker.advance_stats(true)
+		_check(worker.praca_pod_presja == 100 and worker.sila_perswazji == 100, "Górna granica umiejętności")
+
+
 func _run() -> void:
 	create_timer(10.0).timeout.connect(_timeout)
+	_test_growth()
 	manager = root.get_node("WorkerManager")
 	change_scene_to_file("res://Sceny/Test.tscn")
 	await scene_changed

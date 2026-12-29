@@ -2,15 +2,28 @@ extends PanelContainer
 
 @export var full := false
 
-func change_color(color: Color) -> void:
-	var style := get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-	if color == Color.GREEN:
-		style.bg_color = Color("48d99abc")
-		style.border_color = Color("c2ffdb")
-	elif color == Color.RED:
-		style.bg_color = Color("ef5d5dbf")
-		style.border_color = Color("ffd9c8")
-	else:
-		style.bg_color = Color("fff3e222")
-		style.border_color = Color("fff3de90")
-	add_theme_stylebox_override("panel", style)
+# Wspólne style dla kafli. Podgląd nie zmienia zajętości ani zasobów sceny.
+enum Hint { CLEAR, VALID, BLOCKED, RANGE, AFFECTED }
+const FILLS := ["", "79dc77bc", "eb6161bc", "5186dd77", "73cc87cf"]
+const LINES := ["", "dbffb2", "ffd9c8", "b6dafece", "ccffdc"]
+static var styles := {}
+var normal: StyleBox
+var hint := Hint.CLEAR
+
+
+func show_hint(state: Hint) -> void:
+	if state == hint:
+		return
+	hint = state
+	if not normal:
+		normal = get_theme_stylebox("panel")
+	if state == Hint.CLEAR:
+		add_theme_stylebox_override("panel", normal)
+		return
+	if not styles.has(state):
+		var style := normal.duplicate() as StyleBoxFlat
+		style.bg_color = Color(FILLS[state])
+		style.border_color = Color(LINES[state])
+		style.set_border_width_all(1 if state == Hint.RANGE else 3)
+		styles[state] = style
+	add_theme_stylebox_override("panel", styles[state])

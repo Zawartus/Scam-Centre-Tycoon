@@ -2,7 +2,10 @@
 extends Resource
 class_name WorkerData
 
-#opisowe rzeczy
+# Pierwsza oferta nowej gry korzysta z portretu dostarczonego przez grafika.
+const FIRST_PROFILE := {"name": "Henryk", "age": 91, "description": "Mam spore doświadczenie."}
+
+# Dane osobowe
 @export var employee_id: int = 0
 @export_range(16,100) var age: int = 25
 @export var origin: String = "Polska"
@@ -11,8 +14,14 @@ class_name WorkerData
 @export_multiline var description: String = "Od dzieciaka marzylem zeby zostac pracownikem w 
  waszym call center!"
 
-#portret pracownika
+# Numer pola w worker_art.tres pozostaje stały po zatrudnieniu i wczytaniu.
+@export_range(-1, 15) var portrait_slot := -1
 @export var portrait: Texture2D
+
+
+func has_first_profile() -> bool:
+	return employee_id == 1 and employee_name == FIRST_PROFILE.name
+
 
 #Umiejętności
 @export_range(0, 100) var praca_pod_presja: int = 50
@@ -50,6 +59,11 @@ func _practice() -> void:
 func has_workplace() -> bool:
 	return workplace_id >= 0
 
+
+func is_tired() -> bool:
+	return energy < 30.0
+
+
 func advance_stats(at_work: bool) -> void:
 	if at_work:
 		_practice()
@@ -60,6 +74,6 @@ func advance_stats(at_work: bool) -> void:
 		happiness_delta += 1
 	elif komfort < 50.0:
 		happiness_delta -= 1
-	if energy < 30.0:
+	if is_tired():
 		happiness_delta -= 1
 	hapiness = clampi(hapiness + happiness_delta, 0, 100)

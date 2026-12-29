@@ -14,7 +14,8 @@ var path := FILE
 func _people(workers: Array) -> Array:
 	var result := []
 	for worker in workers:
-		var record := {}
+		# Opcjonalny numer portretu, nigdy ścieżka do zasobu.
+		var record := {"portrait_slot": worker.portrait_slot}
 		for key in FIELDS:
 			record[key] = worker.get(key)
 		result.append(record)
@@ -56,7 +57,7 @@ func save_office(game) -> Error:
 	file.flush()
 	var error := file.get_error()
 	file.close()
-	if error != OK or _read(temp).is_empty():
+	if error != OK or _prepare(game, _read(temp)).is_empty():
 		return ERR_FILE_CANT_WRITE
 	# Zachowaj poprzedni plik do chwili bezpiecznej podmiany.
 	var backup := path + ".bak"
@@ -106,7 +107,11 @@ func _restore_person(data, hired: bool, desks: Dictionary, used_ids: Dictionary,
 	var desk := int(data.workplace_id)
 	if desk != -1 and (not hired or not desks.has(desk) or desks[desk] != null):
 		return null
+	var slot = data.get("portrait_slot", -1)
+	if not _int_in(slot, -1, WorkerManager.PORTRAIT_AGES.size() - 1):
+		return null
 	var worker := WorkerData.new()
+	worker.portrait_slot = int(slot)
 	for key in FIELDS:
 		worker.set(key, int(data[key]) if worker.get(key) is int else data[key])
 	worker.is_hired = hired
@@ -119,7 +124,9 @@ func _restore_person(data, hired: bool, desks: Dictionary, used_ids: Dictionary,
 # Przygotuj komplet danych poza drzewem. Wadliwy zapis nie usuwa bieżącej gry.
 func _prepare(game, data: Dictionary) -> Dictionary:
 	var count: int = game.grid.get_child_count()
-	if data.get("version") != VERSION or data.get("columns") != game.grid.columns or data.get("cells") != count:
+	if not _int_in(data.get("version"), VERSION, VERSION):
+		return {}
+	if not _int_in(data.get("columns"), game.grid.columns, game.grid.columns) or not _int_in(data.get("cells"), count, count):
 		return {}
 	if not _int_in(data.get("next_employee"), 1, 2147483647) or not _int_in(data.get("next_desk"), 1, 2147483647):
 		return {}
@@ -186,6 +193,7 @@ func load_office(game) -> Error:
 	game.worker_menu_choices.clear()
 	game.furniture_menu.clear()
 	CatalogManager.selected_furniture = null
+	game.catalog.refresh_selection()
 	for old in game.placed_furniture:
 		old.free()
 	game.placed_furniture.clear()
@@ -194,13 +202,14 @@ func load_office(game) -> Error:
 
 	WorkerManager.employees = plan.team
 	WorkerManager.candidates = plan.offers
+	WorkerManager.fill_missing_portraits()
 	WorkerManager.next_employee_id = int(data.next_employee)
 	game.next_workplace_id = int(data.next_desk)
 	for entry in plan.items:
 		var item = game.create_furniture(entry.kind)
 		item.occupied_cells = entry.cells
 		item.global_position = game.anchor_position(entry.cells[0])
-		item.flip_h = entry.flip
+		game.set_facing(item, entry.flip)
 		for cell in entry.cells:
 			cell.full = true
 		if entry.desk > 0:

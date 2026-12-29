@@ -15,6 +15,14 @@ func select_furniture(furniture: FurnitureData) -> void:
 	furniture_selected.emit()
 	print("Selected furniture: ", furniture.furniture_name)
 
+func clear_selection() -> void:
+	if selected_furniture != null:
+		selected_furniture = null
+		furniture_selected.emit()
+
+
 func _ready() -> void:
 	add_furniture(preload("res://Sceny/Catalog/Furnitures/basic_desk.tres"))
 	add_furniture(preload("res://Sceny/Catalog/Furnitures/plant_1.tres"))
+	add_furniture(preload("res://Sceny/Catalog/Furnitures/printer.tres"))
+	add_furniture(preload("res://Sceny/Catalog/Furnitures/coffee_maker.tres"))

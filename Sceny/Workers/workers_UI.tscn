@@ -22,23 +22,23 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="PanelContainer" type="PanelContainer" parent="CenterContainer" unique_id=1782826658]
-custom_minimum_size = Vector2(966, 522)
+custom_minimum_size = Vector2(1090, 620)
 layout_mode = 0
-offset_right = 966.0
-offset_bottom = 522.0
+offset_right = 1090.0
+offset_bottom = 620.0
 
 [node name="MarginContainer" type="MarginContainer" parent="CenterContainer/PanelContainer" unique_id=1143853289]
 layout_mode = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_left = 0
+theme_override_constants/margin_top = 0
+theme_override_constants/margin_right = 0
+theme_override_constants/margin_bottom = 0
 
 [node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer/PanelContainer/MarginContainer" unique_id=2093855057]
 layout_mode = 2
 
 [node name="Label" type="Label" parent="CenterContainer/PanelContainer/MarginContainer/VBoxContainer" unique_id=1385419300]
-custom_minimum_size = Vector2(35, 31)
+custom_minimum_size = Vector2(35, 34)
 layout_mode = 2
 size_flags_vertical = 1
 text = "Dział kadr"
@@ -102,8 +102,8 @@ visible = false
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-text = "Nie masz jeszcze pracowników.\n\nPostaw biurko w trybie budowania (B), a następnie zatrudnij kandydata.\nAby przypisać pracownika, kliknij biurko prawym przyciskiem w trybie budowania."
+text = "Nie masz jeszcze pracowników.\n\nPostaw biurko w trybie budowania (B), a następnie zatrudnij kandydata.\nOtwórz jego kartę i kliknij „Wybierz biurko”."
 horizontal_alignment = 1
 vertical_alignment = 1
 custom_minimum_size = Vector2(790, 0)
-autowrap_mode = 0
+autowrap_mode = 2

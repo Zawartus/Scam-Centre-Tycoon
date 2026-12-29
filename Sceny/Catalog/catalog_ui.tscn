@@ -21,9 +21,9 @@ offset_bottom = 480.0
 
 [node name="MarginContainer" type="MarginContainer" parent="PanelContainer" unique_id=406586312]
 layout_mode = 2
-theme_override_constants/margin_left = 15
+theme_override_constants/margin_left = 10
 theme_override_constants/margin_top = 15
-theme_override_constants/margin_right = 15
+theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 15
 
 [node name="VBoxContainer" type="VBoxContainer" parent="PanelContainer/MarginContainer" unique_id=1475761021]
@@ -60,7 +60,7 @@ text = "Krzesła"
 
 [node name="Electronics" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Categories" unique_id=203888630]
 layout_mode = 2
-text = "Elektronika"
+text = "Sprzęt"
 
 [node name="Decorations" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Categories" unique_id=523431674]
 layout_mode = 2
@@ -69,12 +69,13 @@ text = "Dekoracje"
 [node name="ScrollContainer" type="ScrollContainer" parent="PanelContainer/MarginContainer/VBoxContainer" unique_id=253081803]
 layout_mode = 2
 size_flags_vertical = 3
+horizontal_scroll_mode = 0
 
 [node name="GridContainer" type="GridContainer" parent="PanelContainer/MarginContainer/VBoxContainer/ScrollContainer" unique_id=2109127114]
 layout_mode = 2
 size_flags_horizontal = 3
 columns = 1
-theme_override_constants/v_separation = 12
+theme_override_constants/v_separation = 7
 
 [node name="Info" type="Label" parent="PanelContainer/MarginContainer/VBoxContainer"]
 layout_mode = 2

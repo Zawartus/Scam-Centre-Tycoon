@@ -1,0 +1,10 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" path="res://Skrypty/Workers/worker_art.gd" id="1_art"]
+[ext_resource type="Texture2D" path="res://Assety/Workers/Portrety.png" id="2_sheet"]
+
+[resource]
+script = ExtResource("1_art")
+sheet = ExtResource("2_sheet")
+portraits = Array[Texture2D]([null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null])
+poses = Array[Texture2D]([null, null, null, null])

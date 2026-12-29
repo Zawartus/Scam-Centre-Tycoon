@@ -4,8 +4,9 @@
 [ext_resource type="Script" uid="uid://bcr2c10y5pycb" path="res://Sceny/Catalog/Furnitures/plant_1.gd" id="2_wsv0e"]
 
 [node name="Plant1" type="Sprite2D" unique_id=111818510]
-texture_filter = 3
-scale = Vector2(2, 2)
+texture_filter = 1
+scale = Vector2(2.65, 2.65)
 texture = ExtResource("1_bo5nx")
 script = ExtResource("2_wsv0e")
 rect = Rect2(0, 0, 80, 80)
+shadow_radius = 9

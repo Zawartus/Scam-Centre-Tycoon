@@ -1,13 +1,22 @@
 extends Control
 
 signal break_requested(worker: WorkerData)
+signal assignment_requested(worker: WorkerData)
+const FolderCover = preload("res://Sceny/Workers/folder_cover.gd")
 const UI = preload("res://Skrypty/ui_style.gd")
 const Portrait = preload("res://Skrypty/Workers/portrait.gd")
 const FOLDER = preload("res://Assety/Workers/Teczka.png")
-const GRAY := Color("55595e")
+const BACK_FOLDER = preload("res://Assety/Workers/FIles.png")
+const FOLDER_REGION := Rect2(130, 248, 712, 537)
+const BLACK_BAR = preload("res://Assety/Bars/Czarnuch.png")
+const BLUE_BAR = preload("res://Assety/Bars/Niebiski.png")
+const GREEN_BAR = preload("res://Assety/Bars/Zielonuch.png")
+const RED_BAR = preload("res://Assety/Bars/Czerwonuch.png")
+const GRAY := Color("5e5543")
 
 var worker_data: WorkerData
 var is_candidate := true
+var cover := FolderCover.new()
 @onready var portrait: TextureRect = $Portrait
 @onready var name_worker: Label = $Name
 @onready var needs: Label = $Needs
@@ -21,57 +30,75 @@ var is_candidate := true
 
 
 func _draw() -> void:
-	# Region samej teczki, bez przezroczystych marginesów pliku źródłowego.
-	draw_texture_rect_region(FOLDER, Rect2(0,0,640,404), Rect2(130,248,712,537))
-	draw_rect(Rect2(218,74,1,290), Color("d3cbb6"))
-	draw_rect(Rect2(235,163,365,1), Color("d3cbb6"))
-	draw_rect(Rect2(235,260,365,1), Color("d3cbb6"))
-	draw_rect(Rect2(44,84,154,154), Color("d6cfba"))
-	draw_rect(Rect2(44,83,152,152), Color.WHITE)
-	draw_rect(Rect2(44,83,152,152), Color("c9c4ae"), false, 1)
-	draw_rect(Rect2(91,74,57,15), Color("dfcf98cf"))
+	# Wszystkie warstwy korzystają z takiego samego wycinka oryginalnego płótna.
+	for offset in [Vector2(88, -42), Vector2(44, -21)]:
+		draw_texture_rect_region(BACK_FOLDER, Rect2(offset, FOLDER_REGION.size), FOLDER_REGION)
+	draw_texture_rect_region(FOLDER, Rect2(Vector2.ZERO, FOLDER_REGION.size), FOLDER_REGION)
+	if is_candidate:
+		for x in range(348, 617, 8):
+			draw_rect(Rect2(x, 490, 6, 4), Color("b9b49b"))
 
 
 func _ready() -> void:
-	UI.font($File, 13, Color("4a412f"), true)
-	UI.font(name_worker, 25, UI.INK, true)
-	UI.font($Work_position, 15, Color("21675f"), true)
-	UI.font($Description, 14, GRAY)
-	UI.font($Age, 14, GRAY)
-	UI.font($Specialty, 15, Color("21675f"), true)
-	UI.font($Level, 13, GRAY, true)
-	UI.font(hire_text, 14, GRAY)
-	UI.font(needs, 14, UI.INK, true)
+	texture_filter = TEXTURE_FILTER_NEAREST
+	UI.font($File, 20, Color("4a412f"))
+	UI.font(name_worker, 24, UI.INK)
+	UI.font($Work_position, 20, UI.INK)
+	UI.font($Description, 20, UI.INK)
+	UI.font($Age, 20, UI.INK)
+	UI.font($Specialty, 20, GRAY)
+	UI.font($Level, 20, GRAY)
+	UI.font(hire_text, 20, GRAY)
+	UI.font(needs, 18, UI.INK)
 	for title in [$H_level, $Pressure_leve, $Persuasion_level]:
-		UI.font(title, 14, UI.INK, true)
-	_style_meter(h_bar, Color("dc715c"))
-	_style_meter(pressure_level, Color("38997a"))
-	_style_meter(persuasion_bar, Color("498cc1"))
-	_style_meter($Experience, Color("b58034"))
-	UI.button(hire_button, Color("206b5b"))
-	UI.button(rest_button, Color("23665f"))
+		UI.font(title, 30, UI.INK)
+	_style_meter(pressure_level, BLUE_BAR)
+	_style_meter(persuasion_bar, GREEN_BAR)
+	_style_meter(h_bar, RED_BAR)
+	$Experience.add_theme_stylebox_override("background", UI.box(Color("dedbcc"), Color.TRANSPARENT, 0))
+	$Experience.add_theme_stylebox_override("fill", UI.box(Color("a78a50"), Color.TRANSPARENT, 0))
+	UI.button(hire_button, Color.TRANSPARENT, GRAY, 24)
+	for state in ["normal", "disabled"]:
+		hire_button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	hire_button.add_theme_stylebox_override("hover", UI.box(Color("e5ddc1")))
+	hire_button.add_theme_stylebox_override("pressed", UI.box(Color("d6c6a0")))
+	hire_button.add_theme_color_override("font_disabled_color", Color("8c846d"))
+	UI.button(rest_button, UI.BLUE)
 	UI.button(fire_button, Color("eedad0"), Color("923d36"))
-	rest_button.tooltip_text = "Odpina od biurka. Powrót przez PPM na biurku w trybie budowania."
 	hire_button.pressed.connect(_on_hire_pressed)
 	fire_button.pressed.connect(_on_fire_pressed)
 	rest_button.pressed.connect(_on_rest_pressed)
-	visibility_changed.connect(_update_actions)
+	add_child(cover)
+	visibility_changed.connect(_on_card_visibility_changed)
 	WorkerManager.worker_stats_changed.connect(_update_employee_stats)
 
 
-func _style_meter(bar: ProgressBar, color: Color) -> void:
-	bar.add_theme_stylebox_override("background", UI.box(Color("dedbcc"), Color.TRANSPARENT, 3))
-	bar.add_theme_stylebox_override("fill", UI.box(color, Color.TRANSPARENT, 3))
-	if bar != $Experience:
-		UI.font(get_node(String(bar.name) + "Value"), 15, UI.INK, true)
+func _on_card_visibility_changed() -> void:
+	if not worker_data or not is_visible_in_tree():
+		cover.finish()
+		return
+	_update_actions()
+	cover.open_file(worker_data)
+
+
+func _style_meter(bar: ProgressBar, texture: Texture2D) -> void:
+	bar.texture_filter = TEXTURE_FILTER_NEAREST
+	for state in ["background", "fill"]:
+		var style := StyleBoxTexture.new()
+		style.texture = texture if state == "fill" else BLACK_BAR
+		style.set_content_margin_all(0)
+		bar.add_theme_stylebox_override(state, style)
+	UI.font(get_node(String(bar.name) + "Value"), 20, GRAY)
 
 
 func setup(worker: WorkerData, candidate: bool) -> void:
 	worker_data = worker
 	is_candidate = candidate
-	$File.text = ("KANDYDAT" if candidate else "PRACOWNIK") + "    /    %03d" % worker.employee_id
+	queue_redraw()
+	$File.text = ("KANDYDAT" if candidate else "PRACOWNIK") + "  /  %03d" % worker.employee_id
 	name_worker.text = worker.employee_name
-	$Age.text = "%d lat    /    %s" % [worker.age, worker.origin]
+	var age_unit := "lata" if worker.age % 10 in [2,3,4] and worker.age % 100 not in [12,13,14] else "lat"
+	$Age.text = "%d %s  /  %s" % [worker.age, age_unit, worker.origin]
 	$Work_position.text = "Obsługa klienta" if worker.job == "Caller" else worker.job
 	$Description.text = "„%s”" % worker.description
 	$Specialty.text = WorkerData.SPECIALTIES[worker.specialty]
@@ -84,6 +111,8 @@ func setup(worker: WorkerData, candidate: bool) -> void:
 	fire_button.tooltip_text = "Zwolnij: " + worker.employee_name
 	_update_stats()
 	_update_actions()
+	if is_visible_in_tree():
+		cover.open_file(worker)
 
 
 func _update_employee_stats() -> void:
@@ -104,11 +133,12 @@ func _update_stats() -> void:
 	$Experience.value = progress
 	if is_candidate:
 		return
-	rest_button.disabled = not w.has_workplace()
-	rest_button.text = "Odpoczywa" if rest_button.disabled else "Daj przerwę"
+	rest_button.text = "Daj przerwę" if w.has_workplace() else "Wybierz biurko"
+	rest_button.tooltip_text = "Odłącz od biurka i rozpocznij przerwę" if w.has_workplace() else "Wybierz wolne stanowisko na planie biura"
 	var status := "Pracuje przy biurku %d" % w.workplace_id if w.has_workplace() else "Odpoczywa"
-	if w.energy < 30:
-		status += "    •    Niska energia"
+	if w.is_tired():
+		status += "  •  Niska energia"
+	needs.add_theme_color_override("font_color", Color("9b402c") if w.is_tired() else UI.INK)
 	needs.text = status + "\nEnergia  %d/100     Komfort  %d/100" % [roundi(w.energy), roundi(w.komfort)]
 
 
@@ -117,10 +147,10 @@ func _update_actions() -> void:
 		return
 	hire_button.disabled = WorkerManager.free_workers == 0
 	var growth: String = ["+2 do pracy pod presją", "+2 do siły perswazji", "+1 do obu umiejętności"][worker_data.specialty]
-	hire_text.text = "Awans: " + growth
+	hire_text.text = "Po awansie  " + growth
 	if hire_button.disabled:
-		hire_text.text += "\nBrak wolnych stanowisk. Postaw biurko."
-	hire_button.text = "Zatrudnij"
+		hire_text.text += "\nBrak etatów. Postaw biurko."
+	hire_button.text = "Podpisz i zatrudnij"
 
 
 func _on_hire_pressed() -> void:
@@ -129,8 +159,12 @@ func _on_hire_pressed() -> void:
 
 
 func _on_rest_pressed() -> void:
-	if not is_candidate and worker_data != null and worker_data.has_workplace():
+	if is_candidate or not worker_data or not WorkerManager.employees.has(worker_data):
+		return
+	if worker_data.has_workplace():
 		break_requested.emit(worker_data)
+	else:
+		assignment_requested.emit(worker_data)
 
 
 func _on_fire_pressed() -> void:

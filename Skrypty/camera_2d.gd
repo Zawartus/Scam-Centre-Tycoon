@@ -14,10 +14,10 @@ func frame_office() -> void:
 	var size := get_viewport_rect().size
 	var building := not bool(game.can_open_build_view)
 	var reserved := 312.0 if building else 0.0
-	var fit := minf((size.x - reserved - 64.0) / 1192.0, (size.y - 150.0) / 790.0)
+	var fit := minf((size.x - reserved - 50.0) / 1210.0, (size.y - 96.0) / 755.0)
 	var ratio := maxf(0.12, fit * (1.0 if building else zoom_factor))
 	zoom = Vector2.ONE * ratio
-	position = Vector2(3.0 + reserved / (2 * ratio), -83.0)
+	position = Vector2(3.0 + reserved / (2 * ratio), -35.0)
 	if not building:
 		position += pan
 	force_update_scroll()
