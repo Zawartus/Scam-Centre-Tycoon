@@ -42,6 +42,7 @@ func _ready() -> void:
 func _new_worker(job: String, salary: int) -> WorkerData:
 	var worker := WorkerData.new()
 	worker.employee_id = next_employee_id
+	worker.personality = _rng.randi_range(0, WorkerData.TRAITS.size() - 1)
 	next_employee_id += 1
 	worker.job = job
 	worker.salary = salary

@@ -17,23 +17,51 @@ class_name WorkerData
 #Umiejętności
 @export_range(0, 100) var praca_pod_presja: int = 50
 @export_range(0, 100) var sila_perswazji: int = 50
-@export_range(0, 100) var hapiness: int = 50
+@export_range(0, 100) var hapiness: float = 50.0
 
 # Specjalizacja decyduje o tym, którą umiejętność rozwija praktyka.
 const SPECIALTIES := ["Opanowanie", "Komunikatywność", "Wszechstronność"]
-const STEPS_PER_LEVEL := 12
+const SECONDS_PER_LEVEL := 60
 @export_range(0, 2) var specialty := 2
-@export var work_steps := 0
+@export var work_seconds := 0.0
+@export var scam_id := ""
+@export var job_seconds := 0.0
+@export var job_income := 0.0
+@export var completed := 0
+@export var earned_total := 0
+@export var last_payout := 0
+@export var on_break := false
+
 
 func level() -> int:
-	return 1 + floori(float(work_steps) / STEPS_PER_LEVEL)
+	return 1 + floori(work_seconds / SECONDS_PER_LEVEL)
 
 
-func _practice() -> void:
-	work_steps += 1
-	if work_steps % STEPS_PER_LEVEL == 0:
+func practice(seconds: float) -> void:
+	var previous := level()
+	work_seconds += seconds
+	if level() > previous:
 		praca_pod_presja = mini(100, praca_pod_presja + [2, 0, 1][specialty])
 		sila_perswazji = mini(100, sila_perswazji + [0, 2, 1][specialty])
+
+
+enum Personality { DRIVE, CALM, RESILIENCE, OPTIMISM, FOCUS }
+const TRAITS := ["Zapał", "Spokój", "Wytrwałość", "Optymizm", "Skupienie"]
+const EFFECTS := ["+15% tempa, +20% zużycia energii", "−20% zużycia energii", "+50% regeneracji na przerwie", "+10 do komfortu przy biurku", "+10% tempa pracy"]
+@export var personality: int = Personality.FOCUS
+
+
+func character_text() -> String:
+	return "%s   •   %s" % [TRAITS[personality], EFFECTS[personality]]
+
+
+func energy_use() -> float:
+	var factor := 1.0
+	if personality == Personality.DRIVE:
+		factor = 1.20
+	elif personality == Personality.CALM:
+		factor = 0.80
+	return factor * (station.drain() if station else 1.0)
 
 
 # Potrzeby
@@ -46,20 +74,29 @@ func _practice() -> void:
 # Praca
 @export var is_hired: bool = false
 @export var workplace_id: int = -1
+# Wspólny zasób stanowiska. Kopia używana w prognozie też korzysta z jego parametrów.
+const Gear = preload("res://Skrypty/station_gear.gd")
+@export_storage var station: Gear
+@export_storage var walk_left := 0.0
+
+
+func work_speed() -> float:
+	return speed_at(station.speed() if station else 1.0)
+
+
+func speed_at(pc_speed: float) -> float:
+	var factor := 1.15 if personality == Personality.DRIVE else 1.0
+	if personality == Personality.FOCUS:
+		factor = 1.10
+	return factor * pc_speed
+
+
+func seconds_left(duration: float) -> float:
+	return maxf(0.0, duration - job_seconds) / work_speed()
+
 
 func has_workplace() -> bool:
 	return workplace_id >= 0
 
-func advance_stats(at_work: bool) -> void:
-	if at_work:
-		_practice()
-	energy = clampf(energy + (-2.0 if at_work else 3.0), 0.0, 100.0)
-
-	var happiness_delta := 0
-	if komfort >= 70.0:
-		happiness_delta += 1
-	elif komfort < 50.0:
-		happiness_delta -= 1
-	if energy < 30.0:
-		happiness_delta -= 1
-	hapiness = clampi(hapiness + happiness_delta, 0, 100)
+func working() -> bool:
+	return has_workplace() and not on_break and walk_left <= 0.0

@@ -8,10 +8,9 @@
 [ext_resource type="PackedScene" uid="uid://bo1cpe7ekrm1q" path="res://Grid/Grid.tscn" id="3_swnid"]
 [ext_resource type="PackedScene" uid="uid://b0w7cuebv7dun" path="res://Sceny/Workers/workers_UI.tscn" id="6_jtbub"]
 [ext_resource type="PackedScene" uid="uid://c1ifogyqdfu0q" path="res://Sceny/Catalog/catalog_ui.tscn" id="8_vcnti"]
-
-[ext_resource type="Script" path="res://Skrypty/office.gd" id="office_view"]
-[ext_resource type="Script" path="res://Skrypty/office_backdrop.gd" id="office_bg"]
-[ext_resource type="Script" path="res://Skrypty/toolbar.gd" id="office_bar"]
+[ext_resource type="Script" uid="uid://bjtqyqwmxoad" path="res://Skrypty/toolbar.gd" id="office_bar"]
+[ext_resource type="Script" uid="uid://cjvngx057ften" path="res://Skrypty/office_backdrop.gd" id="office_bg"]
+[ext_resource type="Script" uid="uid://dpnyuuhv6jc2d" path="res://Skrypty/office.gd" id="office_view"]
 
 [sub_resource type="Resource" id="Resource_jtbub"]
 script = ExtResource("2_mwjvl")
@@ -56,17 +55,18 @@ texture_filter = 1
 tile_map_data = PackedByteArray("AAD+//7/AAAAAAAAAAD+//3/AAAAAAAAAAD///z/AAAAAAAAAAA=")
 tile_set = SubResource("TileSet_ch1j7")
 
-[node name="Background" type="CanvasLayer" parent="."]
+[node name="Background" type="CanvasLayer" parent="." unique_id=2146595433]
 layer = -1
 
-[node name="Pattern" type="Control" parent="Background"]
+[node name="Pattern" type="Control" parent="Background" unique_id=1505155267]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("office_bg")
 
-[node name="Office" type="Node2D" parent="."]
+[node name="Office" type="Node2D" parent="." unique_id=1234760100]
 script = ExtResource("office_view")
 
 [node name="Camera" parent="." unique_id=1691480734 instance=ExtResource("2_c1fdf")]
@@ -92,7 +92,7 @@ cellWidth = 80
 cellHeight = 80
 borderSize = 3
 
-[node name="HUD" type="CanvasLayer" parent="."]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=2055478682]
 
 [node name="Workers" parent="HUD" unique_id=888251220 instance=ExtResource("6_jtbub")]
 visible = false
@@ -100,23 +100,19 @@ visible = false
 [node name="Catalog_UI" parent="HUD" unique_id=709697354 instance=ExtResource("8_vcnti")]
 visible = false
 
-[node name="Furnitures" type="Node2D" parent="." unique_id=355961468]
-y_sort_enabled = true
-
-[node name="Toolbar" type="Control" parent="HUD"]
+[node name="Toolbar" type="Control" parent="HUD" unique_id=1549736174]
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("office_bar")
 
+[node name="Furnitures" type="Node2D" parent="." unique_id=355961468]
+y_sort_enabled = true
+
 [node name="FurnitureMenu" type="PopupMenu" parent="." unique_id=1212733573]
 oversampling_override = 1.0
-visible = false
-
-[node name="WorkerStatsTimer" type="Timer" parent="."]
-wait_time = 5.0
-autostart = true
 
 [node name="Before_stan" type="Node" parent="." unique_id=239847956]
 

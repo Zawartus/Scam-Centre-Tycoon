@@ -3,6 +3,11 @@ extends Resource
 
 @export var id: StringName
 @export var display_name: String
+@export var required_level := 1
+@export var client := ""
+@export var brief := ""
+@export var duration_seconds := 10
+@export var completion_bonus := 0
 @export var steps: Array[ScamStep] = []
 
 @export_group("Pieniądze i ryzyko")
@@ -14,20 +19,18 @@ extends Resource
 ## Jaką część base_payout dostajesz przy podejrzeniu na poziomie max (np. 0.25 = 25%).
 @export_range(0.0, 1.0) var min_payout_ratio: float = 0.25
 
-##@export_group("Praca pracownika (po odblokowaniu)")
-## Bazowe podejrzenie przy automatycznym scamie; umiejętność pracownika je obniża.
-##@export var auto_base_suspicion: int = 50 to bedzie wazne jak pracownicy beda scamowac
-
 
 ## Szansa zgłoszenia na policję: 0 do safe, potem rośnie liniowo do 1 przy max.
 func report_chance(suspicion: int) -> float:
+	if suspicion >= max_suspicion:
+		return 1.0
 	if suspicion <= safe_suspicion:
 		return 0.0
 	return clampf(float(suspicion - safe_suspicion) / float(max_suspicion - safe_suspicion), 0.0, 1.0)
 
 
 func roll_report(suspicion: int, rng: RandomNumberGenerator) -> bool:
-	return rng.randf() < report_chance(suspicion)
+	return suspicion >= max_suspicion or rng.randf() < report_chance(suspicion)
 
 
 ## Im mniejsze podejrzenie, tym większa wypłata.

@@ -50,8 +50,17 @@ func show_selection(selected: bool) -> void:
 	bg.set_content_margin_all(8)
 	add_theme_stylebox_override("panel", bg)
 	UI.button(select_button, UI.MINT if selected else UI.EDGE, UI.DEEP if selected else UI.TEXT, 13)
-	select_button.text = "Wybrano" if selected else "Wybierz"
+	var missing: int = furniture_data.price - ScamManager.money
+	select_button.disabled = missing > 0
+	if missing > 0:
+		select_button.text = "Brakuje $%d" % missing
+	else:
+		select_button.text = "Wybrano" if selected else "Wybierz"
+		var xp := ScamManager.economy.office.furniture_reward(furniture_data)
+		if xp > 0:
+			select_button.text += "    •    +%d XP" % xp
 
 
 func _on_select_pressed() -> void:
-	CatalogManager.select_furniture(furniture_data)
+	if ScamManager.money >= furniture_data.price:
+		CatalogManager.select_furniture(furniture_data)

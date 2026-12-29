@@ -29,9 +29,11 @@ func start() -> void:
 ## Gracz wybrał opcję. Zmienia podejrzenie, ale NIE przechodzi dalej –
 ## UI najpierw odgrywa animację, a potem woła advance().
 func choose(choice_index: int) -> void:
-	if _done or _awaiting_advance:
+	if _done or _awaiting_advance or _step_index < 0:
 		return
 	var step := definition.steps[_step_index]
+	if choice_index < 0 or choice_index >= step.choices.size():
+		return
 	var choice := step.choices[choice_index]
 	suspicion = clampi(suspicion + choice.suspicion_delta, 0, definition.max_suspicion)
 	_awaiting_advance = true
@@ -40,7 +42,7 @@ func choose(choice_index: int) -> void:
 
 
 func advance() -> void:
-	if _done:
+	if _done or (_step_index >= 0 and not _awaiting_advance):
 		return
 	_awaiting_advance = false
 	if suspicion >= definition.max_suspicion:

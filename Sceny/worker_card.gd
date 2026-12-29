@@ -6,6 +6,7 @@ const Portrait = preload("res://Skrypty/Workers/portrait.gd")
 const FOLDER = preload("res://Assety/Workers/Teczka.png")
 const GRAY := Color("55595e")
 
+var character_label: Label
 var worker_data: WorkerData
 var is_candidate := true
 @onready var portrait: TextureRect = $Portrait
@@ -33,6 +34,11 @@ func _draw() -> void:
 
 
 func _ready() -> void:
+	character_label = UI.label(self, "", 13, Color("824621"), true)
+	character_label.position = Vector2(231, 42)
+	character_label.size = Vector2(370, 25)
+	character_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	character_label.add_theme_stylebox_override("normal", UI.box(Color("f3dfaf"), Color.TRANSPARENT, 4))
 	UI.font($File, 13, Color("4a412f"), true)
 	UI.font(name_worker, 25, UI.INK, true)
 	UI.font($Work_position, 15, Color("21675f"), true)
@@ -51,7 +57,7 @@ func _ready() -> void:
 	UI.button(hire_button, Color("206b5b"))
 	UI.button(rest_button, Color("23665f"))
 	UI.button(fire_button, Color("eedad0"), Color("923d36"))
-	rest_button.tooltip_text = "Odpina od biurka. Powrót przez PPM na biurku w trybie budowania."
+	rest_button.tooltip_text = "Przerwa zachowuje biurko i postęp rozmowy. Ty decydujesz o powrocie."
 	hire_button.pressed.connect(_on_hire_pressed)
 	fire_button.pressed.connect(_on_fire_pressed)
 	rest_button.pressed.connect(_on_rest_pressed)
@@ -71,8 +77,10 @@ func setup(worker: WorkerData, candidate: bool) -> void:
 	is_candidate = candidate
 	$File.text = ("KANDYDAT" if candidate else "PRACOWNIK") + "    /    %03d" % worker.employee_id
 	name_worker.text = worker.employee_name
+	character_label.text = worker.character_text()
 	$Age.text = "%d lat    /    %s" % [worker.age, worker.origin]
 	$Work_position.text = "Obsługa klienta" if worker.job == "Caller" else worker.job
+	$Work_position.text += "    •    $%d / dzień" % worker.salary
 	$Description.text = "„%s”" % worker.description
 	$Specialty.text = WorkerData.SPECIALTIES[worker.specialty]
 	portrait.texture = Portrait.new().make(worker)
@@ -98,16 +106,25 @@ func _update_stats() -> void:
 	persuasion_bar.value = w.sila_perswazji
 	for bar in [h_bar, pressure_level, persuasion_bar]:
 		get_node(String(bar.name) + "Value").text = str(int(bar.value))
-	var progress := w.work_steps % WorkerData.STEPS_PER_LEVEL
-	$Level.text = "Poz. %d     %d / %d XP" % [w.level(), progress, WorkerData.STEPS_PER_LEVEL]
-	$Experience.max_value = WorkerData.STEPS_PER_LEVEL
+	var progress := floori(w.work_seconds) % WorkerData.SECONDS_PER_LEVEL
+	$Level.text = "Poz. %d     %d / %d s" % [w.level(), progress, WorkerData.SECONDS_PER_LEVEL]
+	$Experience.max_value = WorkerData.SECONDS_PER_LEVEL
 	$Experience.value = progress
 	if is_candidate:
 		return
-	rest_button.disabled = not w.has_workplace()
-	rest_button.text = "Odpoczywa" if rest_button.disabled else "Daj przerwę"
-	var status := "Pracuje przy biurku %d" % w.workplace_id if w.has_workplace() else "Odpoczywa"
-	if w.energy < 30:
+	var scenario: ScamDefinition = ScamManager.economy.cases.get(w.scam_id)
+	$Description.text = "%s  •  %.1f s  •  +$%d   [C]" % [scenario.display_name, scenario.duration_seconds / w.work_speed(), scenario.completion_bonus] if scenario else "Bez scamu    •    Przypisz w zakładce Scamy [C]"
+	rest_button.text = "Zakończ przerwę" if w.on_break else "Daj przerwę"
+	var status := "Pracuje przy biurku %d" % w.workplace_id
+	if w.on_break:
+		status = "Na przerwie"
+		if w.has_workplace():
+			status += "    •    Biurko %d zarezerwowane" % w.workplace_id
+	elif not w.has_workplace():
+		status = "Czeka na przydział biurka"
+	elif w.walk_left > 0.0:
+		status = "W drodze do biurka %d" % w.workplace_id
+	elif w.energy < 30:
 		status += "    •    Niska energia"
 	needs.text = status + "\nEnergia  %d/100     Komfort  %d/100" % [roundi(w.energy), roundi(w.komfort)]
 
@@ -121,6 +138,9 @@ func _update_actions() -> void:
 	if hire_button.disabled:
 		hire_text.text += "\nBrak wolnych stanowisk. Postaw biurko."
 	hire_button.text = "Zatrudnij"
+	var xp := ScamManager.economy.office.hire_reward()
+	if not hire_button.disabled and xp > 0:
+		hire_button.text += "    •    +%d XP biura" % xp
 
 
 func _on_hire_pressed() -> void:
@@ -129,7 +149,7 @@ func _on_hire_pressed() -> void:
 
 
 func _on_rest_pressed() -> void:
-	if not is_candidate and worker_data != null and worker_data.has_workplace():
+	if not is_candidate and worker_data != null:
 		break_requested.emit(worker_data)
 
 

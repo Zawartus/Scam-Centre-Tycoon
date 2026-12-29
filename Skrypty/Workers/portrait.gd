@@ -13,18 +13,28 @@ func _pick(palette: Array) -> Color:
 	return Color(palette[rng.randi_range(0, palette.size() - 1)])
 
 
-func make(worker: WorkerData) -> Texture2D:
-	if worker.portrait:
-		return worker.portrait
+func colors(worker: WorkerData) -> Dictionary:
 	rng.seed = worker.employee_id * 17449 + worker.employee_name.hash()
 	var sky := _pick(["98c9ca", "ecb378", "bbafda", "9ebdd6", "abd3aa", "eaa699"])
 	var skin := _pick(["efad79", "f7c599", "d59369", "b97755", "e6a980"])
-	var shade := skin.lerp(Color("762f40"), 0.32)
-	var light := skin.lerp(Color("ffedd4"), 0.36)
 	var hair := _pick(["472f33","74432e","333347","bc5f36","d5a253","583a56","87482f"])
-	var hair_light := hair.lerp(Color("f3bb81"), 0.31)
 	var jacket := _pick(["347d86","40639a","af534c","745892","58805a","44617b"])
 	var style := rng.randi_range(0, 4)
+	return {"sky": sky, "skin": skin, "hair": hair, "jacket": jacket, "style": style}
+
+
+func make(worker: WorkerData) -> Texture2D:
+	if worker.portrait:
+		return worker.portrait
+	var palette := colors(worker)
+	var sky: Color = palette.sky
+	var skin: Color = palette.skin
+	var hair: Color = palette.hair
+	var jacket: Color = palette.jacket
+	var style: int = palette.style
+	var shade := skin.lerp(Color("762f40"), 0.32)
+	var light := skin.lerp(Color("ffedd4"), 0.36)
+	var hair_light := hair.lerp(Color("f3bb81"), 0.31)
 	pixels.fill(sky)
 	for y in range(0,40,4):
 		_r(0,y,40,1,sky.lightened(0.08))

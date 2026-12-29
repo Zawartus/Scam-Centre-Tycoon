@@ -27,6 +27,12 @@ func _ready() -> void:
 		b.pressed.connect(filter_category.bind(category))
 	_position_catalog()
 	refresh_catalog()
+	ScamManager.economy.changed.connect(_balance_changed)
+
+
+func _balance_changed() -> void:
+	if visible:
+		refresh_selection()
 
 
 func _position_catalog() -> void:
@@ -59,4 +65,10 @@ func refresh_selection() -> void:
 	for card in furniture_list.get_children():
 		card.show_selection(card.furniture_data == CatalogManager.selected_furniture)
 	var selected := CatalogManager.selected_furniture
-	column.get_node("Info").text = "Wybierz mebel, a potem pole." if not selected else "Wybrano: " + selected.furniture_name
+	var info: Label = column.get_node("Info")
+	if not selected:
+		info.text = "Wybierz mebel, a potem pole."
+	elif selected.price > ScamManager.money:
+		info.text = "Brakuje $%d do zakupu" % (selected.price - ScamManager.money)
+	else:
+		info.text = "Po zakupie zostanie $%d" % (ScamManager.money - selected.price)

@@ -37,6 +37,10 @@ func run(def: ScamDefinition) -> void:
 	suspicion_bar.value = 0
 
 	_encounter = ScamManager.start_encounter(def)
+	if not _encounter:
+		result_label.text = "Scenariusz ukończony lub niedostępny."
+		close_button.show()
+		return
 	_encounter.step_started.connect(_on_step_started)
 	_encounter.choice_made.connect(_on_choice_made)
 	_encounter.suspicion_changed.connect(_on_suspicion_changed)

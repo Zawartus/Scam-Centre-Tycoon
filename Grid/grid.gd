@@ -43,4 +43,6 @@ func _create_grid():
 
 func _remove_grid():
 	for node in get_children():
+		# Poprzednie komórki nie mogą powiększać siatki do końca klatki.
+		remove_child(node)
 		node.queue_free()

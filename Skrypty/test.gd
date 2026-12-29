@@ -1,8 +1,12 @@
 extends Node2D
 
+const Economy = preload("res://Skrypty/economy.gd")
+@onready var book: Economy = ScamManager.economy
 const OfficeSave = preload("res://Skrypty/office_save.gd")
 const Shadow = preload("res://Skrypty/contact_shadow.gd")
 var storage := OfficeSave.new()
+var crew := preload("res://Skrypty/Workers/office_crew.gd").new()
+var desk_overlay := preload("res://Skrypty/desk_overlay.gd").new()
 @onready var toolbar = $HUD/Toolbar
 @onready var camera = $Camera/Camera2D
 
@@ -52,9 +56,13 @@ func _ready() -> void:
 	_sync_workplace_capacity()
 	WorkerManager.employees_changed.connect(_on_employees_changed)
 	workers.break_requested.connect(_on_break_requested)
-	$WorkerStatsTimer.timeout.connect(update_worker_stats)
+	book.completed.connect(_on_completed)
 	furniture_menu.id_pressed.connect(_on_furniture_menu_pressed)
 	toolbar.setup(self)
+	$HUD.add_child(desk_overlay)
+	$HUD.move_child(desk_overlay, 0)
+	desk_overlay.setup(self)
+	book.talents.ranks_changed.connect(_refresh_comfort.bind(true))
 	workers.close_requested.connect(_set_views.bind(false, false))
 	catalog.close_requested.connect(_set_views.bind(false, false))
 
@@ -89,6 +97,7 @@ func cancel_placement() -> void:
 
 
 func _set_views(build_open: bool, workers_open: bool) -> void:
+	desk_overlay.clear()
 	if not build_open and not can_open_build_view:
 		furniture_menu.hide()
 		cancel_placement()
@@ -96,19 +105,27 @@ func _set_views(build_open: bool, workers_open: bool) -> void:
 	can_open_emplyee_view = not workers_open
 	grid_node_2d.visible = build_open
 	catalog.visible = build_open
+	if build_open:
+		catalog.refresh_selection()
 	workers.visible = workers_open
 	camera.frame_office()
 	toolbar.refresh()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if toolbar.cases.visible or toolbar.finance.visible or toolbar.talents.visible:
+		return
 	if event is InputEventKey and event.pressed and not event.echo and event.ctrl_pressed:
 		if event.keycode == KEY_S:
 			toolbar.request_save()
 		elif event.keycode == KEY_L:
 			toolbar.request_load()
 		return
-	if event.is_action_pressed("RightMouse") and not object and not can_open_build_view:
+	if event.is_action_pressed("LeftMouse") and office_visible():
+		desk_overlay.pick()
+	elif event.is_action_pressed("ESC_Key") and desk_overlay.card.visible:
+		desk_overlay.clear()
+	elif event.is_action_pressed("RightMouse") and not object and not can_open_build_view:
 		open_furniture_menu()
 	elif event.is_action_pressed("B_Key"):
 		_set_views(can_open_build_view, false)
@@ -149,6 +166,9 @@ func _on_grid_gui_input(event: InputEvent) -> void:
 	if starting:
 		var selected := CatalogManager.selected_furniture
 		if selected == null or selected.furniture_scene == null:
+			return
+		if selected.price > book.balance:
+			toolbar.notify_player("Do zakupu brakuje $%d" % (selected.price - book.balance), Color("ff9389"))
 			return
 		object = create_furniture(selected)
 		object.modulate.a = 0.7
@@ -252,6 +272,11 @@ func _check_and_highlight_cells(cells: Array) -> bool:
 
 
 func _place_placement(cells: Array) -> void:
+	if not moving_furniture and not book.purchase(object.furniture_data.price):
+		cancel_placement()
+		toolbar.refresh()
+		toolbar.notify_player("Za mało gotówki na ten zakup.", Color("ff9389"))
+		return
 	_reset_highlight()
 	object.occupied_cells = cells.duplicate()
 	object.modulate = Color.WHITE
@@ -301,10 +326,17 @@ func open_furniture_menu() -> void:
 
 func _sync_workplace_capacity() -> void:
 	var capacity := 0
+	var counts := Vector3i(0, WorkerManager.employees.size(), 0)
 	for furniture in placed_furniture:
-		capacity += furniture.furniture_data.worker_slots
+		var data: FurnitureData = furniture.furniture_data
+		capacity += data.worker_slots
+		if data.worker_slots > 0:
+			counts.x += 1
+		elif data.category == "Decorations":
+			counts.z += 1
 	WorkerManager.workplace_capacity = capacity
-	if toolbar.is_node_ready():
+	if toolbar.is_node_ready() and toolbar.game:
+		book.sync_office(counts)
 		toolbar.refresh()
 
 
@@ -313,6 +345,28 @@ func _is_workplace(furniture) -> bool:
 		and furniture.furniture_data != null
 		and furniture.furniture_data.worker_slots > 0
 		and furniture.has_method("has_worker"))
+
+
+func station_value(furniture) -> int:
+	var price: int = furniture.furniture_data.price
+	if _is_workplace(furniture):
+		price += furniture.gear.investment()
+	return price
+
+
+func upgrade_station(desk, pc: bool) -> bool:
+	if not office_visible() or not _is_workplace(desk) or not placed_furniture.has(desk):
+		return false
+	var cost: int = desk.gear.price(pc)
+	if cost <= 0 or not book.purchase(cost):
+		return false
+	if pc:
+		desk.gear.pc_level += 1
+	else:
+		desk.gear.desk_level += 1
+	desk.queue_redraw()
+	_refresh_comfort(true)
+	return true
 
 
 func assign_employee(worker: WorkerData) -> void:
@@ -333,13 +387,18 @@ func assign_employee(worker: WorkerData) -> void:
 
 
 func _on_break_requested(worker: WorkerData) -> void:
-	if WorkerManager.employees.has(worker):
-		unassign_employee(get_worker_workplace(worker))
+	if not WorkerManager.employees.has(worker):
+		return
+	worker.on_break = not worker.on_break
+	worker.walk_left = 0.0
+	crew.tick(self, 0.0)
+	WorkerManager.worker_stats_changed.emit()
 
 
 func unassign_employee(workplace = selected_object) -> void:
 	if not _is_workplace(workplace) or not workplace.has_worker():
 		return
+	workplace.assigned_worker.walk_left = 0.0
 	workplace.unassign_worker()
 	_refresh_comfort(true)
 
@@ -406,6 +465,7 @@ func remove_furniture(furniture) -> void:
 		cell.full = false
 
 	placed_furniture.erase(furniture)
+	book.sell(station_value(furniture))
 	_sync_workplace_capacity()
 	_refresh_comfort()
 	furniture.queue_free()
@@ -422,7 +482,8 @@ func refresh_furniture_menu() -> void:
 
 	furniture_menu.add_item("Przenieś", 0)
 	furniture_menu.add_item("Odbij", 1)
-	furniture_menu.add_item("Usuń", 2)
+	var refund := book.sell_price(station_value(selected_object))
+	furniture_menu.add_item("Sprzedaj  +$%d" % refund, 2)
 
 	furniture_menu.set_item_disabled(
 		furniture_menu.get_item_index(2), not _can_remove_furniture(selected_object)
@@ -460,7 +521,7 @@ func refresh_furniture_menu() -> void:
 
 
 func _on_employees_changed() -> void:
-	toolbar.refresh()
+	_sync_workplace_capacity()
 	for furniture in placed_furniture:
 		if not _is_workplace(furniture):
 			continue
@@ -494,7 +555,10 @@ func calculate_comfort(workplace) -> float:
 	if not _is_workplace(workplace):
 		return 0.0
 
-	var comfort: float = 50.0 + workplace.furniture_data.comfort_bonus
+	var comfort: float = 50.0 + workplace.furniture_data.comfort_bonus + workplace.gear.comfort() + 3 * book.talents.ranks[4]
+	var person: WorkerData = workplace.assigned_worker
+	if person and person.personality == WorkerData.Personality.OPTIMISM:
+		comfort += 10.0
 	var origin := _committed_position(workplace)
 	for furniture in placed_furniture:
 		if not is_instance_valid(furniture) or furniture == workplace:
@@ -517,13 +581,44 @@ func _refresh_comfort(assignment_changed := false) -> void:
 			changed = true
 	if changed:
 		WorkerManager.worker_stats_changed.emit()
+		toolbar.refresh()
 
 
-func update_worker_stats() -> void:
-	if WorkerManager.employees.is_empty():
+func office_visible() -> bool:
+	return can_open_build_view and can_open_emplyee_view and not (
+		toolbar.cases.visible or toolbar.finance.visible or toolbar.talents.visible or toolbar.dialog.visible)
+
+
+func _process(delta: float) -> void:
+	if toolbar.cases.visible and toolbar.cases.section == "encounter":
 		return
-	for worker in WorkerManager.employees:
-		var workplace := get_worker_workplace(worker)
-		worker.komfort = calculate_comfort(workplace)
-		worker.advance_stats(workplace != null)
-	WorkerManager.worker_stats_changed.emit()
+	var recovering := book.recovery_income() > 0
+	crew.tick(self, delta)
+	book.advance(delta)
+	toolbar.clock.value = book.elapsed
+	if recovering != (book.recovery_income() > 0):
+		toolbar.refresh()
+
+
+func _on_completed(worker: WorkerData, amount: int) -> void:
+	if office_visible():
+		var desk := get_worker_workplace(worker)
+		if desk:
+			_show_earnings(desk, amount)
+
+
+func _show_earnings(desk: Sprite2D, amount: int) -> void:
+	var label := Label.new()
+	label.text = "+$%d" % amount
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_color_override("font_color", Color("91ffcf"))
+	label.add_theme_color_override("font_outline_color", Color("112237"))
+	label.add_theme_constant_override("outline_size", 5)
+	desk_overlay.add_child(label)
+	var top := desk.get_global_transform_with_canvas() * Vector2(0, desk.get_rect().position.y - 14)
+	label.position = top - Vector2(24, 40)
+	var tween := label.create_tween()
+	tween.tween_property(label, "position:y", label.position.y - 26, 1.15).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.55).set_delay(0.6)
+	tween.tween_callback(label.queue_free)
