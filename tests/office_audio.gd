@@ -38,7 +38,9 @@ func _run() -> void:
 	game.storage.path = path + ".json"
 	root.add_child(game)
 	current_scene = game
-	game.get_node("WorkerStatsTimer").stop()
+	game.set_process(false)
+	for candidate in manager.candidates:
+		candidate.personality = WorkerData.Personality.FOCUS
 	await process_frame
 	_check(_silent() and not sfx.typing.playing and not sfx.room.playing, "Cichy start")
 	_check(sfx.effects_volume == 80 and sfx.office_volume == 70, "Domyślna głośność")
@@ -215,7 +217,7 @@ func _staff() -> void:
 	game.toolbar.dialog.get_ok_button().pressed.emit()
 	_expect(&"paper")
 	_check(manager.employees.size() == 1, "Odtworzono zapisany zespół")
-	game.get_node("WorkerStatsTimer").stop()
+	game.set_process(false)
 
 
 func _settings() -> void:

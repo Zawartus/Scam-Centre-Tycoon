@@ -35,6 +35,10 @@ func setup(furniture: FurnitureData) -> void:
 	furniture_name.text = furniture.furniture_name
 	if furniture.worker_slots > 0:
 		effect.text = "+%d stanowisko" % furniture.worker_slots
+	elif furniture.light_range > 0:
+		effect.text = "Światło do %d pól" % furniture.light_range
+	elif furniture.cooling_range > 0:
+		effect.text = "Chłodzenie do %d pól" % furniture.cooling_range
 	elif furniture.comfort_bonus != 0:
 		effect.text = "%+d komfortu" % furniture.comfort_bonus
 	else:
@@ -48,8 +52,13 @@ func show_selection(selected: bool) -> void:
 	bg.set_content_margin_all(7)
 	add_theme_stylebox_override("panel", bg)
 	UI.button(select_button, UI.GOLD if selected else UI.BLUE, UI.DEEP if selected else UI.TEXT, 16)
+	select_button.disabled = ScamManager.money < furniture_data.price
 	select_button.text = "Wybrano" if selected else "Wybierz"
+	select_button.tooltip_text = "Rozwój biura   +%d XP" % ScamManager.economy.office.furniture_reward(furniture_data)
+	if select_button.disabled:
+		select_button.tooltip_text = "Brakuje $%d" % (furniture_data.price - ScamManager.money)
 
 
 func _on_select_pressed() -> void:
-	CatalogManager.select_furniture(furniture_data)
+	if ScamManager.money >= furniture_data.price:
+		CatalogManager.select_furniture(furniture_data)

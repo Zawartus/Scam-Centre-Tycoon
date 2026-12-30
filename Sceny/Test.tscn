@@ -123,10 +123,6 @@ script = ExtResource("office_bar")
 oversampling_override = 1.0
 visible = false
 
-[node name="WorkerStatsTimer" type="Timer" parent="."]
-wait_time = 5.0
-autostart = true
-
 [node name="Before_stan" type="Node" parent="." unique_id=239847956]
 
 [connection signal="gui_input" from="Grid_Node_2D/Grid" to="." method="_on_grid_gui_input"]

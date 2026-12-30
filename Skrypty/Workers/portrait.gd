@@ -40,6 +40,12 @@ func _appearance(worker: WorkerData) -> void:
 	glasses = rng.randf() < 0.48
 
 
+# Sprzątaczka używa tej samej palety na karcie i w biurze.
+func colors(worker: WorkerData) -> Dictionary:
+	_appearance(worker)
+	return {"skin": skin, "hair": hair, "jacket": jacket, "style": style}
+
+
 func make(worker: WorkerData) -> Texture2D:
 	if worker.portrait:
 		return worker.portrait

@@ -118,7 +118,9 @@ func _run() -> void:
 	change_scene_to_file("res://Sceny/Test.tscn")
 	await scene_changed
 	game = current_scene
-	game.get_node("WorkerStatsTimer").stop()
+	game.set_process(false)
+	# Układ do testowania przejść i wyposażenia jest większy niż biuro startowe.
+	game.book.add_bonus(25000)
 	game.storage.path = test_path
 	walks = game.walks
 	ui = game.workers
@@ -216,7 +218,7 @@ func _return_walk() -> void:
 	var walker: Actor = walks.actors[a]
 	var seated = desk.get_node("SeatedWorker")
 	game.update_worker_stats()
-	_check(a.work_steps == 1 and a.energy == 98 and not seated.visible, "Jeden krok statystyk w trakcie marszu")
+	_check(a.work_steps == 0 and a.energy == 100 and not seated.visible, "Marsz bez XP ani zużycia energii")
 	game.selected_object = desk
 	game._on_furniture_menu_pressed(1)
 	_check(walker.destination == 18, "Nowa strona dojścia po odbiciu")
@@ -230,7 +232,9 @@ func _return_walk() -> void:
 	_check(walker.phase == Actor.Phase.SIT and not seated.visible, "Osobna faza siadania")
 	_advance(1)
 	_check(seated.visible and seated.flip_h and not walks.actors.has(a), "Po dojściu pisze tylko jedna postać")
-	_check(a.work_steps == 1 and manager.free_workers == 0, "Animacja nie przyznaje doświadczenia")
+	_check(a.work_steps == 0 and manager.free_workers == 0, "Animacja nie przyznaje doświadczenia")
+	game.update_worker_stats()
+	_check(a.work_steps == 1, "Doświadczenie po zajęciu krzesła")
 
 
 func _interrupt() -> void:
@@ -257,14 +261,14 @@ func _save_and_restore() -> void:
 	_check(walks.actors.has(a) and game.storage.save_office(game) == OK, "Zapis podczas powrotu")
 	var old: Actor = walks.actors[a]
 	_check(game.storage.load_office(game) == OK, "Odtworzenie biura")
-	game.get_node("WorkerStatsTimer").stop()
+	game.set_process(false)
 	_check(old.is_queued_for_deletion() and walks.actors.is_empty(), "Wymiana starych referencji")
 	a = manager.employees[0]
 	desk = game.get_worker_workplace(a)
 	_check(desk.get_node("SeatedWorker").visible and a.work_steps == 1, "Po odczycie pracownik siedzi przy właściwym biurku")
 	game.unassign_employee(desk)
 	_check(game.storage.save_office(game) == OK and game.storage.load_office(game) == OK, "Zapis i odczyt na przerwie")
-	game.get_node("WorkerStatsTimer").stop()
+	game.set_process(false)
 	a = manager.employees[0]
 	desk = game.placed_furniture[0]
 	_check(walks.actors.has(a) and not a.has_workplace(), "Ponowne utworzenie postaci na przerwie")

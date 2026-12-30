@@ -92,7 +92,11 @@ func _run() -> void:
 	change_scene_to_file("res://Sceny/Test.tscn")
 	await scene_changed
 	game = current_scene
-	game.get_node("WorkerStatsTimer").stop()
+	game.set_process(false)
+	for candidate in manager.candidates:
+		candidate.personality = WorkerData.Personality.FOCUS
+	# Układ do testowania przejść i wyposażenia jest większy niż biuro startowe.
+	game.book.add_bonus(25000)
 	game.storage.path = test_path
 	ui = game.workers
 	picker = game.picker
@@ -155,7 +159,7 @@ func _test_needs() -> void:
 	bubble.sync(worker)
 	bubble.advance(3.0, true)
 	_check(bubble.visible and bubble.kind == Bubble.Kind.ENERGY and bubble.position.x > 0, "Zmęczenie ma pierwszeństwo i odbija się z biurkiem")
-	_check(worker.energy == 29 and worker.work_steps == 5 and worker.hapiness == 39, "Animacja nie zmienia statystyk")
+	_check(is_equal_approx(worker.energy, 29) and worker.work_steps == 5 and worker.hapiness == 39, "Animacja nie zmienia statystyk")
 	worker.energy = 30
 	worker.hapiness = 40
 	worker.komfort = 50
@@ -241,7 +245,7 @@ func _equipment() -> void:
 	var panel = game.catalog
 	var cards: GridContainer = panel.furniture_list
 	var scroll: ScrollContainer = cards.get_parent()
-	_check(cards.get_child_count() == 4 and not scroll.get_v_scroll_bar().visible, "Cztery karty mieszczą się w katalogu")
+	_check(cards.get_child_count() == 6 and scroll.get_v_scroll_bar().visible, "Sześć kart w przewijanym katalogu")
 	_check(game.get_viewport_rect().encloses(panel.get_node("PanelContainer").get_global_rect()), "Widoczny prawy brzeg katalogu")
 	for item in cards.get_children():
 		var title: Label = item.furniture_name
@@ -256,7 +260,7 @@ func _equipment() -> void:
 	await _cell(57)
 	await _hit(panel.categories.get_node("Electronics"))
 	_check(game.object == null and catalog.selected_furniture == null, "Filtr nie zostawia poprzedniego podglądu")
-	_check(cards.get_child_count() == 2 and cards.get_child(0).furniture_data.furniture_id == 3 and cards.get_child(1).furniture_data.furniture_id == 4, "Drukarka i ekspres w sekcji Sprzęt")
+	_check(cards.get_child_count() == 4 and cards.get_child(0).furniture_data.furniture_id == 3 and cards.get_child(1).furniture_data.furniture_id == 4, "Drukarka i ekspres w sekcji Sprzęt")
 	await _hit(cards.get_child(0).icon)
 	await _cell(9)
 	_check(game.object.texture.get_size() == Vector2(30, 31), "Drukarka z oryginalnego PNG")
@@ -313,7 +317,7 @@ func _assignment() -> void:
 	var old_phase: int = seated.phase
 	await create_timer(0.35).timeout
 	_check(old_phase != seated.phase and seated.frames.size() == 4, "Animacja zmienia klatki")
-	_check(first.work_steps == 0 and first.energy == 100, "Animacja nie wykonuje kroku symulacji")
+	_check(first.work_steps == 0 and is_equal_approx(first.energy, 100), "Animacja nie wykonuje kroku symulacji")
 	first.energy = 30
 	manager.worker_stats_changed.emit()
 	_check(not seated.tired, "Próg zmęczenia przy 30")
@@ -349,7 +353,7 @@ func _restore() -> void:
 	await _hit(b.rest_button)
 	_check(picker.visible, "Wybór biurka przed odczytem")
 	_check(game.storage.load_office(game) == OK, "Odczyt w trakcie wyboru")
-	game.get_node("WorkerStatsTimer").stop()
+	game.set_process(false)
 	await _frames(3)
 	_check(not picker.visible and picker.desks.is_empty() and picker.worker == null, "Brak starych referencji po odczycie")
 	var printer = game.placed_furniture[2]
@@ -371,7 +375,7 @@ func _restore() -> void:
 	_check(figure.phase != still, "Anulowanie ruchu wznawia animację")
 	game.unassign_employee(desk)
 	game.update_worker_stats()
-	_check(first.energy == 31 and not first.is_tired(), "Przerwa pozwala przekroczyć próg 30")
+	_check(is_equal_approx(first.energy, 31) and not first.is_tired(), "Przerwa pozwala przekroczyć próg 30")
 	game.assign_employee(first, desk)
 	for step in 240:
 		game.walks.advance(0.05)
@@ -396,7 +400,7 @@ func _save_buttons() -> void:
 	_check(bar.dialog.visible and bar.loading, "Folder pyta o potwierdzenie odczytu")
 	await _key(KEY_ENTER)
 	await _frames(3)
-	game.get_node("WorkerStatsTimer").stop()
+	game.set_process(false)
 	_check(not bar.dialog.visible and manager.employees.size() == 2, "Potwierdzenie przywraca zapisane osoby")
 	await _hit(bar.save_button)
 	_check(bar.dialog.visible and not bar.loading, "Dyskietka pyta o zastąpienie zapisu")

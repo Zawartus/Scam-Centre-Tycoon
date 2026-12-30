@@ -34,7 +34,7 @@ func _run() -> void:
 	game = load("res://Sceny/Test.tscn").instantiate()
 	root.add_child(game)
 	current_scene = game
-	game.get_node("WorkerStatsTimer").stop()
+	game.set_process(false)
 	walks = game.walks
 	walks.set_process(false)
 	_art()
@@ -121,6 +121,7 @@ func _setup_office() -> void:
 	game._layout_changed()
 	for item in desks:
 		var worker: WorkerData = manager.candidates[0]
+		worker.personality = WorkerData.Personality.FOCUS
 		var profile := Look.profile(worker)
 		manager.hire_worker(worker)
 		_check(walks.actors[worker].profile == profile, "Ta sama osoba po zatrudnieniu")
@@ -161,7 +162,7 @@ func _first_break() -> void:
 	_check(walks._partners.is_empty() and not a.chatting and not b.chatting, "Naturalne zakończenie rozmowy")
 	_check(not a.can_chat() and not b.can_chat(), "Przerwa przed kolejną rozmową")
 	_check(social.coffee_place == 2 and calm.coffee_place == 3, "Bez utraty kolejności")
-	_check(social.energy == 20 and calm.work_steps == 1, "Rozmowa nie wykonuje kroku statystyk")
+	_check(is_equal_approx(social.energy, 20) and calm.work_steps == 1, "Rozmowa nie wykonuje kroku statystyk")
 
 
 func _interrupt() -> void:

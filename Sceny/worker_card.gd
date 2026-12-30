@@ -20,6 +20,8 @@ var is_candidate := true
 var cover := FolderCover.new()
 var auto_button: Button
 var trait_badge: Label
+var ability: Label
+var contract: Label
 @onready var portrait: TextureRect = $Portrait
 @onready var name_worker: Label = $Name
 @onready var needs: Label = $Needs
@@ -78,11 +80,23 @@ func _ready() -> void:
 	trait_badge.size = Vector2(225, 28)
 	trait_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	trait_badge.mouse_filter = Control.MOUSE_FILTER_PASS
-	auto_button = UI.action(self, "", 276, 36)
-	auto_button.position = Vector2(6, -48)
+	auto_button = UI.action(self, "", 246, 36)
+	auto_button.position = Vector2(104, -48)
 	auto_button.pressed.connect(func():
 		if worker_data and not is_candidate:
 			auto_breaks_toggled.emit(worker_data, not worker_data.auto_breaks_enabled))
+	ability = UI.label(self, "", 16, UI.INK)
+	ability.position = Vector2(362, -46)
+	ability.size = Vector2(426, 34)
+	ability.mouse_filter = MOUSE_FILTER_PASS
+	ability.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ability.add_theme_stylebox_override("normal", UI.box(UI.PAPER, GRAY, 4))
+	contract = UI.label(self, "", 16, UI.INK)
+	contract.position = Vector2(36, 12)
+	contract.size = Vector2(422, 34)
+	contract.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	contract.mouse_filter = MOUSE_FILTER_PASS
+	contract.add_theme_stylebox_override("normal", UI.box(UI.PAPER, GRAY, 4))
 	add_child(cover)
 	visibility_changed.connect(_on_card_visibility_changed)
 	WorkerManager.worker_stats_changed.connect(_update_employee_stats)
@@ -122,6 +136,8 @@ func setup(worker: WorkerData, candidate: bool) -> void:
 	trait_badge.add_theme_stylebox_override("normal", UI.box(colors[worker.temperament], GRAY, 3, 1))
 	trait_badge.text = WorkerData.TRAITS[worker.temperament]
 	trait_badge.tooltip_text = WorkerData.TRAIT_HINTS[worker.temperament]
+	ability.text = worker.character_text()
+	ability.tooltip_text = "Cecha wpływa na pracę. Temperament pod zdjęciem wpływa na animacje."
 	portrait.texture = Portrait.new().make(worker)
 	needs.visible = not candidate
 	hire_text.visible = candidate
@@ -158,15 +174,18 @@ func _update_stats() -> void:
 	rest_button.tooltip_text = "Odłącz od biurka i rozpocznij przerwę" if w.has_workplace() else "Wybierz wolne stanowisko na planie biura"
 	var status := "Pracuje przy biurku %d" % w.workplace_id if w.has_workplace() else "Odpoczywa"
 	var enabled := w.auto_breaks_enabled
-	var caption := "Automatyczne przerwy    " + ("WŁ." if enabled else "WYŁ.")
+	var caption := "Automatyczne przerwy  " + ("WŁ." if enabled else "WYŁ.")
 	if auto_button.text != caption:
 		auto_button.text = caption
 		UI.button(auto_button, Color("30665d") if enabled else UI.TILE, UI.TEXT, 18)
 	auto_button.tooltip_text = "Przerwa przy %d energii, powrót przy %d. Biurko pozostaje zajęte." % [
 		WorkerData.BREAK_ENERGY, WorkerData.RESUME_ENERGY]
-	if w.on_auto_break:
+	if w.travelling:
+		status = "W drodze do biurka %d" % w.workplace_id
+	if w.on_auto_break or w.on_break:
 		status = "Przerwa • biurko %d" % w.workplace_id
-		auto_button.tooltip_text += "\nWyłącz, żeby od razu wrócić do pracy."
+		if w.on_auto_break:
+			auto_button.tooltip_text += "\nWyłącz, żeby od razu wrócić do pracy."
 		rest_button.text = "Odłącz od biurka"
 		rest_button.tooltip_text = "Kontynuuj przerwę bez automatycznego powrotu do biurka"
 	if w.coffee_place > 1:
@@ -178,6 +197,15 @@ func _update_stats() -> void:
 	elif w.is_tired():
 		status += "  •  Niska energia"
 	needs.add_theme_color_override("font_color", Color("9b402c") if w.is_tired() else UI.INK)
+	var job: ScamDefinition = ScamManager.economy.cases.get(w.scam_id)
+	var task := job.display_name if job else "Zwykła obsługa"
+	contract.text = "$%d / dzień   •   %s  [C]" % [w.salary, task]
+	contract.tooltip_text = "Wybierz zadanie w panelu Scamy [C]."
+	if job:
+		contract.tooltip_text += "\n%.1f s   •   Premia $%d" % [job.duration_seconds / w.work_speed(), job.completion_bonus]
+	needs.tooltip_text = "%s\nZarobiono $%d   •   Ukończone %d   •   Wpadki %d" % [
+		task, w.earned_total, w.completed, w.mistakes]
+	needs.mouse_filter = MOUSE_FILTER_PASS
 	needs.text = status + "\nEnergia  %d/100     Komfort  %d/100" % [roundi(w.energy), roundi(w.komfort)]
 
 
@@ -190,6 +218,11 @@ func _update_actions() -> void:
 	if hire_button.disabled:
 		hire_text.text += "\nBrak etatów. Postaw biurko."
 	hire_button.text = "Podpisz i zatrudnij"
+	var xp: int = ScamManager.economy.office.hire_reward()
+	contract.text = "Pensja  $%d / dzień" % worker_data.salary
+	if xp > 0:
+		contract.text += "   •   +%d XP biura" % xp
+	hire_button.tooltip_text = "Rozwój biura   +%d XP" % xp
 
 
 func _on_hire_pressed() -> void:

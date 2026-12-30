@@ -17,6 +17,7 @@ const UI = preload("res://Skrypty/ui_style.gd")
 @onready var worker_list: VBoxContainer = tabs.get_node("Pracownicy/WorkerList")
 @onready var empty_team: Label = tabs.get_node("Pracownicy/EmptyTeam")
 
+var cleaning := preload("res://Sceny/Workers/cleaning_panel.gd").new()
 var locate_button: Button
 var dragging := false
 var drag_offset := Vector2.ZERO
@@ -66,6 +67,11 @@ func _ready() -> void:
 	resized.connect(_center_window)
 	visibility_changed.connect(_on_window_visibility_changed)
 	_center_window.call_deferred()
+
+
+func setup_cleaning(game) -> void:
+	cleaning.setup(game)
+	tabs.add_child(cleaning)
 
 
 func _center_window() -> void:
@@ -160,8 +166,10 @@ func _update_entry(entry: Button, worker: WorkerData, page: int) -> void:
 			detail = "Kolejka do kawy • %d" % worker.coffee_place
 		elif worker.coffee_place == 1:
 			detail = "Czas na kawę"
-		elif worker.on_auto_break:
+		elif worker.on_auto_break or worker.on_break:
 			detail = "Przerwa • B%d" % worker.workplace_id
+		elif worker.travelling:
+			detail = "W drodze • B%d" % worker.workplace_id
 		elif worker.is_tired():
 			detail += " • Mało energii"
 	var caption := worker.employee_name + "\n" + detail

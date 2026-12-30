@@ -99,7 +99,11 @@ func _run() -> void:
 	current_scene = game
 	walks = game.walks
 	ui = game.workers
-	game.get_node("WorkerStatsTimer").stop()
+	game.set_process(false)
+	for candidate in manager.candidates:
+		candidate.personality = WorkerData.Personality.FOCUS
+	# Układ do testowania przejść i wyposażenia jest większy niż biuro startowe.
+	game.book.add_bonus(25000)
 	create_timer(20.0).timeout.connect(_timeout)
 	var folder := OS.get_environment("TEMP")
 	if folder.is_empty():
@@ -132,24 +136,25 @@ func _run() -> void:
 func _cycle() -> void:
 	a.energy = 24
 	game.update_worker_stats()
-	_check(a.energy == 22 and a.is_tired() and not a.on_auto_break, "Ostrzeżenie przed przerwą")
+	_check(is_equal_approx(a.energy, 22) and a.is_tired() and not a.on_auto_break, "Ostrzeżenie przed przerwą")
 	game.update_worker_stats()
-	_check(a.energy == 20 and a.on_auto_break and not a.is_working(), "Próg 20, brak podwójnego kroku")
+	_check(is_equal_approx(a.energy, 20) and a.on_auto_break and not a.is_working(), "Próg 20, brak podwójnego kroku")
 	_check(a.work_steps == 2 and a.has_workplace() and desk.assigned_worker == a, "Przydział zachowany")
 	_check(manager.free_workers == 0 and not game._can_remove_furniture(desk), "Ochrona biurka i etatu")
 	_check(not desk.get_node("SeatedWorker").visible and walks.actors.has(a), "Jedna postać podczas przerwy")
 	_advance(8)
 	_check(walks.actors[a].phase == Actor.Phase.REST and walks.actors[a].coffee, "Przerwa przy ekspresie")
-	for i in 19:
+	# Po 50 s odpoczynku przypada koniec dnia i jednorazowa premia 24 energii.
+	for i in 11:
 		game.update_worker_stats()
-	_check(a.on_auto_break and a.work_steps == 2 and a.energy == 77, "Regeneracja bez XP")
+	_check(a.on_auto_break and a.work_steps == 2 and is_equal_approx(a.energy, 77), "Regeneracja bez XP")
 	game.update_worker_stats()
-	_check(not a.on_auto_break and a.energy == 80 and a.work_steps == 2, "Powrót bez kosztu drugiego kroku")
+	_check(not a.on_auto_break and is_equal_approx(a.energy, 80) and a.work_steps == 2, "Powrót bez kosztu drugiego kroku")
 	_check(walks.actors[a].desk == desk and a.coffee_place == 0, "Celem jest własne biurko")
 	_advance(12)
 	_check(not walks.actors.has(a) and desk.get_node("SeatedWorker").visible, "Zakończony powrót")
 	game.update_worker_stats()
-	_check(a.work_steps == 3 and a.energy == 78, "Wznowione naliczanie pracy")
+	_check(a.work_steps == 3 and is_equal_approx(a.energy, 78), "Wznowione naliczanie pracy")
 
 
 func _queue() -> void:
@@ -178,6 +183,10 @@ func _controls_and_save() -> void:
 	ui.tabs.current_tab = 1
 	await _frames(3)
 	var card = ui.worker_list.get_child(0)
+	var bar: TabBar = ui.tabs.get_tab_bar()
+	var tab := bar.get_global_transform_with_canvas() * bar.get_tab_rect(2)
+	var button: Rect2 = card.auto_button.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, card.auto_button.size)
+	_check(ui.tabs.get_tab_count() == 3 and not tab.intersects(button), "Przycisk przerw nie zasłania sprzątania")
 	_check(card.auto_button.visible and card.needs.text.contains("Powrót"), "Teczka objaśnia automatyczny powrót")
 	_check(card.rest_button.text == "Odłącz od biurka", "Czytelna alternatywa przerwy ręcznej")
 	await _hit(card.auto_button)
@@ -186,11 +195,11 @@ func _controls_and_save() -> void:
 	game._set_views(false, false)
 	_advance(10)
 	game.update_worker_stats()
-	_check(a.energy == 18 and not a.on_auto_break, "Przy wyłączonej opcji niski poziom nie wysyła na przerwę")
+	_check(is_equal_approx(a.energy, 18) and not a.on_auto_break, "Przy wyłączonej opcji niski poziom nie wysyła na przerwę")
 	_check(game.storage.save_office(game) == OK, "Zapis podczas automatycznej przerwy")
 	var old = walks.actors[b]
 	_check(game.storage.load_office(game) == OK, "Odczyt przerwy")
-	game.get_node("WorkerStatsTimer").stop()
+	game.set_process(false)
 	a = manager.employees[0]
 	b = manager.employees[1]
 	desk = game.get_worker_workplace(a)
@@ -248,7 +257,7 @@ func _blocked_break() -> void:
 	b.energy = 19
 	var steps: int = b.work_steps
 	game.update_worker_stats()
-	_check(b.on_auto_break and b.work_steps == steps and b.energy == 22, "Odpoczynek bez XP także przy odciętym biurku")
+	_check(b.on_auto_break and b.work_steps == steps and is_equal_approx(b.energy, 22), "Odpoczynek bez XP także przy odciętym biurku")
 	_check(not walks.actors.has(b) and other.get_node("SeatedWorker").visible, "Brak marszu przez meble")
 	game.remove_furniture(game.placed_furniture.back())
 	_check(walks.actors.has(b) and not other.get_node("SeatedWorker").visible, "Po otwarciu przejścia można wyjść")
@@ -275,6 +284,7 @@ func _rush_hour() -> void:
 	game._set_views(false, false)
 	for item in desks:
 		var person = manager.candidates[0]
+		person.personality = WorkerData.Personality.FOCUS
 		manager.hire_worker(person)
 		game.assign_employee(person, item)
 	_advance(24)

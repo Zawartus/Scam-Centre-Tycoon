@@ -37,7 +37,9 @@ func _run() -> void:
 	var count: int = game.grid.width * game.grid.height
 	_check(game.grid.get_child_count() == count, "Od pierwszej klatki dokładnie tyle pól, ile ma biuro")
 	_check(game.walks.points.size() == count, "Mapa ruchu bez tymczasowych pól")
-	game.get_node("WorkerStatsTimer").stop()
+	game.set_process(false)
+	# Układ do testowania przejść i wyposażenia jest większy niż biuro startowe.
+	game.book.add_bonus(25000)
 	access = game.toolbar.access
 	picker = game.picker
 	game._set_views(true, false)

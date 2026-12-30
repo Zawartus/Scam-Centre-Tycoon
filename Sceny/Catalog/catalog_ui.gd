@@ -29,6 +29,13 @@ func _ready() -> void:
 		b.pressed.connect(filter_category.bind(category))
 	refresh_catalog()
 	_position_catalog.call_deferred()
+	ScamManager.economy.changed.connect(_balance_changed)
+
+
+func _balance_changed() -> void:
+	if visible:
+		for card in furniture_list.get_children():
+			card.show_selection(card.furniture_data == CatalogManager.selected_furniture)
 
 
 func _position_catalog() -> void:
@@ -58,6 +65,7 @@ func refresh_catalog() -> void:
 		if selected_category != "All" and furniture.category != selected_category:
 			continue
 		var card = furniture_card_scene.instantiate()
+		card.size_flags_horizontal = SIZE_EXPAND_FILL
 		furniture_list.add_child(card)
 		card.setup(furniture)
 	refresh_selection()
@@ -73,6 +81,11 @@ func show_preview(message := "", tint := UI.TEXT) -> void:
 	var info: Label = column.get_node("Info")
 	var selected := CatalogManager.selected_furniture
 	if message.is_empty():
-		message = "Wybierz mebel, a potem pole." if not selected else "Wybrano: " + selected.furniture_name
+		if not selected:
+			message = "Wybierz mebel, a potem pole."
+		elif selected.price > ScamManager.money:
+			message = "Brakuje $%d" % (selected.price - ScamManager.money)
+		else:
+			message = "Po zakupie zostanie $%d" % (ScamManager.money - selected.price)
 	info.text = message
 	info.add_theme_color_override("font_color", tint)

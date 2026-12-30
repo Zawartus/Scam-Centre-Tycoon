@@ -45,7 +45,7 @@ func setup(office) -> void:
 
 func _process(delta: float) -> void:
 	# Pozycja, z której liczymy podgląd trasy, musi pozostać aktualna do kliknięcia.
-	if game.workers.visible or game.picker.visible or game.moving_furniture:
+	if game.workers.visible or game.picker.visible or game.moving_furniture or game.simulation_paused():
 		_marker.hide()
 		return
 	advance(delta)
@@ -234,7 +234,7 @@ func sync_staff() -> void:
 	for worker in WorkerManager.employees:
 		if worker.is_working() or actors.has(worker):
 			continue
-		if worker.on_auto_break:
+		if worker.on_auto_break or worker.on_break:
 			# Odczyt zapisu lub odblokowanie wyjścia w trakcie odpoczynku.
 			var reserved = game.get_worker_workplace(worker)
 			if reserved and not game.moving_furniture:
@@ -288,13 +288,13 @@ func _leave_chair(worker: WorkerData, chair: Sprite2D) -> void:
 	if not actors.has(worker):
 		var exits := _doors(chair)
 		if exits.is_empty():
-			if not worker.on_auto_break:
+			if not worker.on_auto_break and not worker.on_break:
 				_waiting[worker] = chair.workplace_id
 			return
 		_waiting.erase(worker)
 		var doorway := _choose_exit(exits, worker)
 		var actor := _spawn(worker, doorway)
-		if worker.on_auto_break:
+		if worker.on_auto_break or worker.on_break:
 			chair.set_travelling(true)
 		actor.leave(chair, doorway)
 	if not _break_order.has(worker):

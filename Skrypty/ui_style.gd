@@ -1,6 +1,8 @@
 extends RefCounted
 
 const PixelFont = preload("res://Skrypty/pixel_font.gd")
+const NAVY := Color("162136")
+const MINT := Color("78e1be")
 const BLUE := Color("4c76b5")
 const DEEP := Color("00122f")
 const PANEL := Color("2c4c7c")
@@ -30,18 +32,18 @@ static func panel(node: Control, fill := BLUE) -> void:
 	node.add_theme_stylebox_override("panel", box(fill, DEEP, 6, 3))
 
 
-static func font(node: Control, px: int, color: Color) -> void:
+static func font(node: Control, px: int, color: Color, _bold := false) -> void:
 	node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	node.add_theme_font_override("font", PixelFont.get_font())
 	node.add_theme_font_size_override("font_size", px)
 	node.add_theme_color_override("font_color", color)
 
 
-static func label(parent: Node, title: String, px: int, color := TEXT) -> Label:
+static func label(parent: Node, title: String, px: int, color := TEXT, bold := false) -> Label:
 	var item := Label.new()
 	item.text = title
 	item.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	font(item, px, color)
+	font(item, px, color, bold)
 	parent.add_child(item)
 	return item
 
@@ -87,6 +89,9 @@ static func spacer(parent: Node) -> void:
 
 # Ikony paska są rysowane raz, w całkowitej skali. Kolor # zależy od kontekstu.
 const ICONS := {
+	"mail": ["..........","##########","##......##","#.#....#.#","#..#..#..#","#...##...#","#........#","#........#","##########",".........."],
+	"bars": ["##########",".#..##..#.",".#..##..#.",".#..##..#.",".#..##..#.",".#..##..#.",".#..##..#.",".#..##..#.",".#..##..#.","##########"],
+	"monitor": ["##########","#........#","#.###....#","#........#","#....###.#","#........#","##########","....##....","..######..",".........."],
 	"office": [
 		"......dd......", ".....daod.....", "....daaaod....", "...daaaaooD...",
 		"..daaaaaoooD..", ".daaaaaaooooD.", "dOOOOOOOOOOOOD", "..dwwwwwwwbd..",

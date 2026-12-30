@@ -7,6 +7,7 @@
 [resource]
 script = ExtResource("1_i88y6")
 furniture_id = 2
+price = 75
 furniture_name = "Roślina"
 description = "Dodaje 10 punktów komfortu w promieniu 350 jednostek."
 icon = ExtResource("1_bkku7")

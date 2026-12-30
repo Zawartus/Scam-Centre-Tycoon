@@ -1,5 +1,52 @@
 # Scam Center Tycoon — stan projektu i plan testów
 
+## Etap 17 — scalenie EnvoMCP i BartekenvMCP • 30.12.2026
+
+Punkty wyjścia to `EnvoMCP` (`c9089e0`) i `BartekenvMCP` (`7541590`). Przy rozwiązywaniu 16 konfliktów pierwszeństwo miał interfejs i sposób obsługi biura z EnvoMCP. Starsze wpisy poniżej opisują poprzednie wersje gry.
+
+### Jak sprawdzić zmiany w grze
+
+| Działanie | Wynik |
+| --- | --- |
+| **B** i dwa kliknięcia LPM na siatce | Podgląd i zakup mebla. **R** odbija podgląd, **Esc** go anuluje. PPM na meblu w budowie otwiera przenoszenie, odbicie, sprzedaż i obsadę. Sam ruch istniejącego mebla nie kosztuje pieniędzy. |
+| **V** otwiera kadry | Na teczce widać stawkę i cechę wpływającą na pracę. Temperament pod portretem nadal steruje zachowaniem postaci. Zakładka Sprzątanie pozwala zatrudnić Irenę bez zajmowania etatu przy biurku. |
+| LPM na biurku w widoku biura | Panel stanowiska pokazuje pracownika, warunki i ulepszenia. Przerwa z tego panelu rezerwuje biurko. Przerwa z teczki lub PPM odłącza osobę od stanowiska. Automatyczna przerwa zachowuje przydział i korzysta z progów 20 i 80 energii. |
+| **T** otwiera talenty | LPM wydaje punkt, PPM go zwraca, jeśli nie jest wymagany przez inny talent. Ergonomia zwiększa komfort o 3 za poziom. Na starcie są 2 punkty, kolejny wpada po 120 sekundach łącznej pracy zespołu. |
+| **F**, **C**, **Esc** | Finanse i tempo, rozmowy i przydział zadań, powrót z panelu. Rozmowa w głównej scenie korzysta z dźwięków biura. Zębatka nadal otwiera ustawienia dźwięku. |
+
+### Gdzie szukać logiki
+
+- `Sceny/Test.tscn` i `Skrypty/test.gd` łączą siatkę, katalog, `HUD/DeskPicker`, `HUD/Workers`, pasek i panel biurka. `Skrypty/toolbar.gd` obsługuje wspólne skróty. Zmiany w panelach Bartka korzystają z tego samego stanu `ScamManager.economy`. Samo otwarcie drzewa nie tworzy drugiej gry.
+- `WorkerManager.free_workers` to liczba wolnych **etatów**. Zatrudnienie zajmuje etat nawet przed wskazaniem krzesła. `assigned_worker` na biurku i `workplace_id` pracownika opisują przydział. `station` wskazuje na wspólny obiekt sprzętu. Po odłączeniu referencje są czyszczone.
+- Trasy, kolejki do ekspresu, powroty i animacje zespołu obsługuje `Skrypty/Workers/office_walks.gd`. `office_crew.gd` pilnuje progów przerw. `office_actor.gd` obsługuje sprzątaczkę. Pracownik w drodze zachowuje przydział. Po zajęciu krzesła `working()` sygnalizuje faktyczną pracę. Podczas marszu nie rosną przychód, doświadczenie ani brud. Zachowano dotychczasowe zachowanie w razie całkowicie zablokowanego dojścia. `_plan_return` kończy wtedy marsz od razu i umieszcza pracownika przy biurku.
+- `_process(delta)` w `test.gd` wywołuje `update_worker_stats(delta)`. Jeden zegar w `economy.gd` rozlicza pracę, energię, morale, pensje i postęp talentów. Usunięto `WorkerStatsTimer`. `work_seconds` jest źródłem czasu pracy. Teczka pokazuje 1 XP co 5 sekund i 12 XP na poziom. `office_conditions.gd` oblicza komfort na podstawie wyposażenia, światła, temperatury, hałasu, miejsca i brudu.
+
+### Zgodność zapisu
+
+Plik nadal nazywa się `user://sct_office_v1.json`. Nowy format ma numer **9**. `Skrypty/office_save.gd` rozpoznaje wersję przed zmianą identyfikatorów. W v1 numery 3 i 4 oznaczają drukarkę i ekspres. W v2–v8 pochodzących z gałęzi Bartka oznaczały lampę i klimatyzator, więc przy odczycie stają się 5 i 6. W v9 wszystkie sześć rodzajów może występować równocześnie. Stare kroki pracy v1 przechodzą na sekundy. Starsza wersja gry nie przeczyta v9. Przed powrotem do starej gałęzi warto zachować osobną kopię wcześniejszego zapisu.
+
+### Weryfikacja
+
+Godot 4.8, polecenie `godot --headless --path . --script res://tests/NAZWA.gd`. Każdy zestaw działa w osobnym procesie. Testy większych biur używają dodatkowego budżetu wyłącznie w teście.
+
+| Zestaw | Zaliczone sprawdzenia |
+| --- | ---: |
+| `worker_flow` | 49 |
+| `office_audio` | 74 |
+| `auto_breaks` | 48 |
+| `worker_personality` | 92 |
+| `office_walks` | 66 |
+| `comfort_flow` | 30 |
+| `police_flow` | 19 |
+| `office_save` | 84 |
+| `equipment_and_assignment` | 112 |
+| `desk_access` | 106 |
+| **Razem** | **680** |
+
+Po odświeżeniu importu w docelowym repozytorium uruchomiono scenę główną i wszystkie powyższe zestawy. Dodatkowy test przekazujący zdarzenia myszy do silnika zaliczył 17/17 sprawdzeń w trybie bez okna oraz z renderowaniem. Obejmował m.in. oba przyciski myszy w drzewku, kliknięcie postaci przy biurku, przerwę z rezerwacją, wejście do rozmowy i powrót do biura oraz zatrudnienie i zwolnienie sprzątaczki.
+
+Wczytano również dwie rzeczywiste kopie v1 (2 osoby, odpowiednio 3 i 12 mebli) i zapisano wynik w katalogu testowym. Wersję v8 sprawdzono na danych testowych. Przejrzano zrzuty z Godota przy 1280 × 720, w tym obie teczki, sprzątanie, stanowisko, budowę i drzewko. Do ręcznego sprawdzenia w dłuższej grze pozostają czytelność paneli przy nietypowych proporcjach okna oraz balans kosztów, przychodów i talentów.
+
 ## Etap 16 — efekty dźwiękowe i odgłosy biura • 30.12.2026
 
 ### Co słychać w grze

@@ -6,6 +6,9 @@ signal worker_hired(worker: WorkerData)
 signal worker_fired(worker: WorkerData)
 signal worker_stats_changed
 
+const CLEANER_PAY := 60
+var cleaner_hired := false
+
 # Dostępni kandydaci
 var candidates: Array[WorkerData] = []
 
@@ -38,6 +41,21 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	reset_team()
+
+
+func set_cleaner(hired: bool) -> void:
+	if cleaner_hired != hired:
+		cleaner_hired = hired
+		employees_changed.emit()
+
+
+func reset_team() -> void:
+	cleaner_hired = false
+	candidates.clear()
+	employees.clear()
+	next_employee_id = 1
+	workplace_capacity = 0
 	# Jak w pozostałych ofertach, umiejętności i specjalizacja są losowane.
 	var first := _generate_candidate("Caller", 120)
 	first.employee_name = WorkerData.FIRST_PROFILE.name
@@ -81,6 +99,7 @@ func fill_missing_portraits() -> void:
 func _new_worker(job: String, salary: int) -> WorkerData:
 	var worker := WorkerData.new()
 	worker.employee_id = next_employee_id
+	worker.personality = _rng.randi_range(0, WorkerData.PERSONALITIES.size() - 1)
 	worker.temperament = WorkerData.default_temperament(next_employee_id)
 	next_employee_id += 1
 	worker.job = job
@@ -162,7 +181,7 @@ func fire_worker(worker: WorkerData) -> void:
 
 
 func get_total_daily_salary() -> int:
-	var total: int = 0
+	var total: int = CLEANER_PAY if cleaner_hired else 0
 
 	for worker in employees:
 		total += worker.salary
