@@ -12,14 +12,15 @@ var furniture_data: FurnitureData
 func _ready() -> void:
 	select_button.pressed.connect(_on_select_pressed)
 	UI.font(furniture_name, 18, UI.TEXT)
-	UI.font(price, 16, UI.GOLD)
+	UI.font(price, 18, UI.GOLD)
 	UI.font(effect, 15, UI.MUTED)
 	mouse_default_cursor_shape = CURSOR_POINTING_HAND
 
 
 func _draw() -> void:
 	var p := Vector2(38, size.y * 0.5)
-	var points := PackedVector2Array([p+Vector2(-35,14), p+Vector2(0,0), p+Vector2(35,14), p+Vector2(0,30)])
+	draw_style_box(UI.box(Color("1d3558"), UI.EDGE, 5, 2), Rect2(6, p.y - 33, 65, 66))
+	var points := PackedVector2Array([p+Vector2(-31,14), p+Vector2(0,0), p+Vector2(31,14), p+Vector2(0,30)])
 	draw_colored_polygon(points, Color("abcaff40"))
 
 
@@ -48,14 +49,18 @@ func setup(furniture: FurnitureData) -> void:
 
 
 func show_selection(selected: bool) -> void:
-	var bg := UI.box(UI.TILE if selected else UI.PANEL, UI.GOLD if selected else UI.EDGE, 4, 2)
+	var bg := UI.box(UI.TILE if selected else UI.PANEL, UI.GOLD if selected else UI.EDGE, 6, 2)
 	bg.set_content_margin_all(7)
 	add_theme_stylebox_override("panel", bg)
 	UI.button(select_button, UI.GOLD if selected else UI.BLUE, UI.DEEP if selected else UI.TEXT, 16)
 	select_button.disabled = ScamManager.money < furniture_data.price
 	select_button.text = "Wybrano" if selected else "Wybierz"
+	icon.modulate = Color("99a4be") if select_button.disabled else Color.WHITE
+	price.add_theme_color_override("font_color", Color("ffafa0") if select_button.disabled else UI.GOLD)
 	select_button.tooltip_text = "Rozwój biura   +%d XP" % ScamManager.economy.office.furniture_reward(furniture_data)
 	if select_button.disabled:
+		select_button.text = "Brak $%d" % (furniture_data.price - ScamManager.money)
+		select_button.clip_text = true
 		select_button.tooltip_text = "Brakuje $%d" % (furniture_data.price - ScamManager.money)
 
 

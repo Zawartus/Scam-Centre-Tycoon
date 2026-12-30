@@ -8,12 +8,29 @@ const UI = preload("res://Skrypty/ui_style.gd")
 @onready var furniture_list: GridContainer = column.get_node("ScrollContainer/GridContainer")
 @onready var categories: HBoxContainer = column.get_node("Categories")
 var selected_category := "All"
+var preview_visible := false
+var budget: Button
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	resized.connect(_position_catalog)
-	UI.panel($PanelContainer)
+	UI.panel($PanelContainer, UI.NAVY)
+	budget = UI.action(self, "", 212, 54)
+	budget.icon = UI.icon("funds", UI.MINT, 3)
+	UI.button(budget, UI.PANEL, UI.GOLD, 18)
+	budget.tooltip_text = "Finanse i tempo pracy   [F]"
+	budget.pressed.connect(func(): get_node("../Toolbar")._toggle_finance())
+	column.get_node("Info").custom_minimum_size.y = 31
+	column.get_node("Info").add_theme_stylebox_override("normal", UI.box(UI.PANEL, UI.EDGE))
+	var scroll: ScrollContainer = column.get_node("ScrollContainer")
+	var bar := scroll.get_v_scroll_bar()
+	bar.add_theme_stylebox_override("scroll", UI.box(UI.DEEP))
+	var thumb := UI.box(UI.SKY)
+	thumb.content_margin_left = 4
+	thumb.content_margin_right = 4
+	for state in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		bar.add_theme_stylebox_override(state, thumb)
 	UI.font(column.get_node("Title"), 24, UI.TEXT)
 	UI.font(column.get_node("Info"), 16, UI.TEXT)
 	var close: Button = column.get_node("Title/Close")
@@ -34,11 +51,19 @@ func _ready() -> void:
 
 func _balance_changed() -> void:
 	if visible:
+		_refresh_budget()
+		if not preview_visible:
+			show_preview()
 		for card in furniture_list.get_children():
 			card.show_selection(card.furniture_data == CatalogManager.selected_furniture)
 
 
+func _refresh_budget() -> void:
+	budget.text = "Saldo  " + preload("res://Skrypty/finance_panel.gd").dollars(ScamManager.money)
+
+
 func _position_catalog() -> void:
+	budget.position = Vector2(size.x - 302, 8)
 	$PanelContainer.position = Vector2(size.x - 302, 68)
 	$PanelContainer.size = Vector2(286, size.y - 136)
 
@@ -60,7 +85,7 @@ func refresh_catalog() -> void:
 		child.queue_free()
 	for b in categories.get_children():
 		var selected: bool = b.name == selected_category
-		UI.button(b, UI.SKY if selected else UI.TILE, UI.DEEP if selected else UI.TEXT, 14)
+		UI.button(b, UI.GOLD if selected else UI.PANEL, UI.DEEP if selected else UI.TEXT, 14)
 	for furniture in CatalogManager.furniture_list:
 		if selected_category != "All" and furniture.category != selected_category:
 			continue
@@ -72,12 +97,14 @@ func refresh_catalog() -> void:
 
 
 func refresh_selection() -> void:
+	_refresh_budget()
 	for card in furniture_list.get_children():
 		card.show_selection(card.furniture_data == CatalogManager.selected_furniture)
 	show_preview()
 
 
 func show_preview(message := "", tint := UI.TEXT) -> void:
+	preview_visible = not message.is_empty()
 	var info: Label = column.get_node("Info")
 	var selected := CatalogManager.selected_furniture
 	if message.is_empty():

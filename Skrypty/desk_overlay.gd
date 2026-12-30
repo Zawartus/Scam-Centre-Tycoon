@@ -33,7 +33,15 @@ var role: Label
 var job: Label
 var countdown: Label
 var meter: ProgressBar
-var values: Array[Label] = []
+var readings: Array[Label] = []
+var gauges: Array[ProgressBar] = []
+var profile: Button
+var free_staff := ScrollContainer.new()
+var roster := VBoxContainer.new()
+var roster_dirty := true
+var recommendation: Button
+var talents: Button
+var offer_id := 0
 var details: Label
 var action: Button
 var rest: Button
@@ -51,8 +59,10 @@ func setup(scene) -> void:
 	card.hide()
 	card.mouse_filter = MOUSE_FILTER_STOP
 	card.mouse_force_pass_scroll_events = false
-	UI.panel(card)
-	title = UI.label(card, "", 18, UI.TEXT, true)
+	UI.panel(card, UI.PANEL)
+	WorkerManager.employees_changed.connect(_mark_roster_dirty)
+	WorkerManager.worker_stats_changed.connect(_mark_roster_dirty)
+	title = UI.label(card, "", 21, UI.TEXT, true)
 	title.position = Vector2(18, 12)
 	title.size = Vector2(258, 32)
 	var close := UI.action(card, "×", 32, 30)
@@ -80,32 +90,57 @@ func setup(scene) -> void:
 	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	face.position = Vector2(18, 57)
 	face.size = Vector2(60, 60)
-	person = _label(91, 56, 240, 32, 16, UI.TEXT, true)
-	role = _label(91, 86, 242, 28, 13, UI.MUTED)
-	job = _label(18, 130, 312, 28, 16, UI.MINT, true)
-	meter = ProgressBar.new()
-	stats.add_child(meter)
-	meter.position = Vector2(18, 166)
+	person = _label(90, 55, 163, 30, 18, UI.TEXT, true)
+	person.autowrap_mode = TextServer.AUTOWRAP_OFF
+	person.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	role = _label(90, 87, 238, 25, 15, UI.MUTED)
+	profile = UI.action(stats, "Teczka", 72, 30)
+	profile.position = Vector2(256, 55)
+	UI.button(profile, UI.SKY, UI.DEEP, 16)
+	profile.pressed.connect(_open_profile)
+	job = _label(18, 123, 310, 29, 18, UI.MINT, true)
+	meter = _gauge(stats, Vector2(18, 156), 310, UI.MINT)
 	meter.max_value = 1.0
-	meter.step = 0.0
-	meter.show_percentage = false
-	meter.add_theme_font_size_override("font_size", 1)
-	meter.add_theme_stylebox_override("background", UI.box(UI.TILE))
-	meter.add_theme_stylebox_override("fill", UI.box(UI.MINT))
-	meter.size = Vector2(310, 9)
-	countdown = _label(18, 181, 312, 28, 14, UI.GOLD)
-	for i in 3:
-		values.append(_label(18, 218 + i * 28, 314, 26, 14, UI.TEXT))
-	details = _label(18, 306, 312, 87, 13, UI.MUTED)
-	levels = _label(18, 396, 312, 28, 14, UI.GOLD, true)
+	countdown = _label(18, 167, 310, 26, 15, UI.GOLD)
+	var colors := [UI.MINT, UI.GOLD, Color("f591a1"), UI.SKY, Color("c2abff"), Finance.LOSS]
+	for i in 6:
+		var x := 18 + (i % 2) * 161
+		var y := 202 + (i >> 1) * 41
+		readings.append(_label(x, y, 149, 22, 15, UI.TEXT))
+		gauges.append(_gauge(stats, Vector2(x, y + 24), 149, colors[i]))
+	details = _label(18, 323, 312, 78, 14, UI.MUTED)
+	levels = _label(18, 402, 312, 26, 15, UI.GOLD, true)
+	stats.add_child(free_staff)
+	free_staff.position = Vector2(18, 164)
+	free_staff.size = Vector2(310, 228)
+	free_staff.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	free_staff.add_child(roster)
+	roster.size_flags_horizontal = SIZE_EXPAND_FILL
+	roster.add_theme_constant_override("separation", 6)
 	rest = UI.action(stats, "Daj przerwę", 158, 38)
 	rest.position = Vector2(170, 437)
 	rest.tooltip_text = "Przerwa zachowuje stanowisko i postęp rozmowy. Zakończ ją, aby wrócić do pracy."
 	rest.pressed.connect(_toggle_break)
-	action = UI.action(stats, "Scamy   C", 144, 38)
+	UI.button(rest, UI.BLUE, UI.TEXT, 17)
+	action = UI.action(stats, "Zadanie  C", 144, 38)
 	action.position = Vector2(18, 437)
 	UI.button(action, UI.MINT, UI.DEEP)
 	action.pressed.connect(_open_action)
+
+
+func _gauge(parent: Control, at: Vector2, width: int, tint: Color) -> ProgressBar:
+	var bar := ProgressBar.new()
+	parent.add_child(bar)
+	bar.position = at
+	bar.max_value = 100
+	bar.step = 0.0
+	bar.show_percentage = false
+	bar.mouse_filter = MOUSE_FILTER_IGNORE
+	bar.add_theme_font_size_override("font_size", 1)
+	bar.add_theme_stylebox_override("background", UI.box(UI.DEEP, Color.TRANSPARENT, 2))
+	bar.add_theme_stylebox_override("fill", UI.box(tint, Color.TRANSPARENT, 2))
+	bar.size = Vector2(width, 8)
+	return bar
 
 
 func _label(x: int, y: int, width: int, height: int, px: int, ink: Color, bold := false) -> Label:
@@ -123,20 +158,67 @@ func _toggle_break() -> void:
 		_refresh_card()
 
 
+func _open_profile() -> void:
+	if is_instance_valid(selected) and selected.has_worker():
+		game.show_profile(selected.assigned_worker)
+
+
 func _open_action() -> void:
-	var occupied: bool = is_instance_valid(selected) and selected.has_worker()
-	clear()
-	if occupied:
-		game.toolbar._toggle_cases()
-	elif WorkerManager.employees.is_empty():
-		game._set_views(false, true)
+	if not is_instance_valid(selected):
+		return
+	if selected.has_worker():
+		game.toolbar._toggle_cases(selected.assigned_worker)
 	else:
-		game._set_views(true, false)
+		game.hire_for_station(selected)
+
+
+func _mark_roster_dirty() -> void:
+	if not is_instance_valid(selected) or selected.has_worker():
+		return
+	# Zmiana statystyk nie powinna wymieniać przycisku w trakcie kliknięcia.
+	var available := WorkerManager.employees.filter(func(w): return not w.has_workplace())
+	roster_dirty = roster.get_child_count() != available.size()
+	if not roster_dirty:
+		for i in available.size():
+			if roster.get_child(i).get_meta("worker") != available[i]:
+				roster_dirty = true
+				break
+
+
+func _fill_roster() -> void:
+	roster_dirty = false
+	for row in roster.get_children():
+		roster.remove_child(row)
+		row.queue_free()
+	for worker in WorkerManager.employees:
+		if worker.has_workplace():
+			continue
+		var row := UI.action(roster, worker.employee_name + "    →", 280, 52)
+		row.icon = Portrait.new().make(worker)
+		row.expand_icon = true
+		row.add_theme_constant_override("icon_max_width", 42)
+		row.set_meta("worker", worker)
+		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		row.clip_text = true
+		UI.button(row, UI.BLUE, UI.TEXT, 18)
+		row.tooltip_text = "Przypisz do biurka %02d" % selected.workplace_id
+		row.pressed.connect(_assign.bind(worker))
+
+
+func _assign(worker: WorkerData) -> void:
+	if game.office_visible() and is_instance_valid(selected) and game.assign_employee(worker, selected):
+		_refresh_card()
 
 
 func clear() -> void:
+	if game and selected:
+		game.get_node("Office").highlight(Vector2.INF)
 	selected = null
 	tracked = null
+	roster_dirty = true
+	for row in roster.get_children():
+		roster.remove_child(row)
+		row.queue_free()
 	card.hide()
 
 
@@ -154,6 +236,8 @@ func _select(desk: Sprite2D) -> void:
 		clear()
 		return
 	selected = desk
+	game.get_node("Office").highlight(desk.global_position)
+	roster_dirty = true
 	var center := desk.get_global_transform_with_canvas().origin
 	card.position = Vector2(18 if center.x > size.x / 2 else size.x - card.size.x - 18, 85)
 	card.show()
@@ -164,35 +248,47 @@ func _refresh_card() -> void:
 	title.text = "Stanowisko  /  %02d" % selected.workplace_id
 	levels.text = "Biurko  %d/3      •      Komputer  %d/3" % [selected.gear.desk_level, selected.gear.pc_level]
 	var worker: WorkerData = selected.assigned_worker
-	rest.visible = worker != null
-	if worker == null:
-		if action.size.x != 310:
-			action.size.x = 310
+	var occupied := worker != null
+	free_staff.visible = not occupied
+	for control in [rest, profile, meter, countdown]:
+		control.visible = occupied
+	for i in gauges.size():
+		gauges[i].visible = occupied
+		readings[i].visible = occupied
+	if not occupied:
+		if roster_dirty:
+			_fill_roster()
+			free_staff.scroll_vertical = 0
 		tracked = null
 		face.texture = empty_icon
-		person.text = "Wolne stanowisko"
+		person.text = "Wolne biurko"
 		role.text = "Komfort  %d/100" % roundi(game.calculate_comfort(selected))
-		job.text = "Brak pracownika"
-		meter.value = 0
-		countdown.text = ""
-		for label in values:
-			label.text = ""
-		var hire: bool = WorkerManager.employees.is_empty()
-		details.text = "Zatrudnij pracownika w zakładce Zespół." if hire else "W trybie Budowa kliknij biurko prawym przyciskiem, aby przypisać pracownika."
-		action.text = "Otwórz rekrutację" if hire else "Przejdź do budowy"
+		var available := roster.get_child_count()
+		job.text = "Wybierz osobę z zespołu" if available else "Brak osób bez przydziału"
+		details.visible = available == 0
+		details.position.y = 191
+		details.text = "Podpisz umowę w kadrach. Nowa osoba od razu podejdzie do tego biurka."
+		action.visible = WorkerManager.free_workers > 0
+		action.text = "Zatrudnij do tego biurka"
+		action.size.x = 310
 		return
+	action.visible = true
+	details.visible = true
+	details.position.y = 323
 	if tracked != worker:
 		tracked = worker
 		face.texture = Portrait.new().make(worker)
 		person.text = worker.employee_name
-		action.text = "Scamy   C"
+		action.text = "Zadanie  C"
 		action.size.x = 144
 	rest.text = "Zakończ przerwę" if not worker.is_working() else "Daj przerwę"
 	role.text = "Poz. %d    •    Pensja $%d / dzień" % [worker.level(), worker.salary]
 	var scenario: ScamDefinition = book.cases.get(worker.scam_id)
 	job.text = scenario.display_name if scenario else "Zwykła obsługa"
 	meter.value = worker.job_seconds / scenario.duration_seconds if scenario else 0.0
-	if not worker.is_working():
+	if worker.on_auto_break:
+		countdown.text = "Przerwa   •   Powrót przy %d energii" % WorkerData.RESUME_ENERGY
+	elif not worker.is_working():
 		countdown.text = "Przerwa    •    Pełna energia" if worker.energy >= 100 else "Przerwa    •    Regeneracja energii"
 	elif worker.travelling:
 		countdown.text = "W drodze do biurka"
@@ -201,30 +297,38 @@ func _refresh_card() -> void:
 		countdown.text = "Pozostało %.1f s    •    Premia +$%d" % [left, scenario.completion_bonus]
 	else:
 		countdown.text = "Przychód  $%.2f/s" % book.base_rate(worker)
-	values[0].text = "Energia  %d/100     Komfort  %d/100" % [roundi(worker.energy), roundi(worker.komfort)]
-	values[1].text = "Morale  %d/100    Perswazja  %d/100" % [roundi(worker.hapiness), worker.sila_perswazji]
-	values[2].text = "Pod presją  %d/100" % worker.praca_pod_presja
-	if scenario:
-		values[2].text += "    •    Ryzyko wpadki  %d%%" % roundi(book.mistake_chance(worker) * 100)
-	details.text = "Udane rozmowy   %d     •     Wpadki   %d\nOstatnia wypłata za rozmowę   %s\nŁączny przychód   %s" % [
-		worker.completed, worker.mistakes, Finance.dollars(worker.last_payout), Finance.dollars(worker.earned_total)]
-	details.text += "\n" + worker.character_text()
+	var labels := ["Energia", "Komfort", "Morale", "Perswazja", "Pod presją", "Ryzyko"]
+	var numbers := [worker.energy, worker.komfort, worker.hapiness, worker.sila_perswazji,
+		worker.praca_pod_presja, book.mistake_chance(worker) * 100 if scenario else 0]
+	for i in gauges.size():
+		readings[i].text = "%s  %d%%" % [labels[i], roundi(numbers[i])]
+		gauges[i].value = numbers[i]
+	if not scenario:
+		readings[5].text = "Ryzyko  —"
+	details.text = "Rozmowy  %d    •    Wpadki  %d\nOstatnia  %s    •    Razem  %s\n%s" % [
+		worker.completed, worker.mistakes, Finance.dollars(worker.last_payout),
+		Finance.dollars(worker.earned_total), worker.character_text()]
 
 
 func _process(delta: float) -> void:
 	visible = game.office_visible()
-	if not visible or not is_instance_valid(selected):
-		clear()
-	elif card.visible and conditions.visible:
+	if not visible:
+		refresh_left = 0
+		return
+	if not is_instance_valid(selected) or not game.placed_furniture.has(selected):
+		if card.visible:
+			clear()
+	elif card.visible:
 		refresh_left -= delta
 		if refresh_left <= 0.0:
-			_refresh_conditions()
-	elif card.visible and shop.visible:
-		_refresh_shop()
-	elif card.visible:
-		_refresh_card()
-	if visible:
-		queue_redraw()
+			refresh_left = 0.1
+			if conditions.visible:
+				_refresh_conditions()
+			elif shop.visible:
+				_refresh_shop()
+			else:
+				_refresh_card()
+	queue_redraw()
 
 
 func _draw() -> void:
@@ -233,9 +337,6 @@ func _draw() -> void:
 		if not game._is_workplace(desk):
 			continue
 		var transform_2d: Transform2D = desk.get_global_transform_with_canvas()
-		var anchor := transform_2d.origin
-		if desk == selected:
-			draw_arc(anchor, 13, 0, TAU, 28, UI.GOLD, 2.0, true)
 		var worker: WorkerData = desk.assigned_worker
 		if not worker or worker.scam_id.is_empty():
 			continue
@@ -260,7 +361,8 @@ func _switch(show_shop: bool, show_conditions := false) -> void:
 	conditions.visible = show_conditions
 	for pair in [[stats_tab, stats], [shop_tab, shop], [conditions_tab, conditions]]:
 		var active: bool = pair[1].visible
-		UI.button(pair[0], UI.MINT if active else UI.TILE, UI.DEEP if active else UI.MUTED, 13)
+		UI.button(pair[0], UI.MINT if active else UI.TILE, UI.DEEP if active else UI.MUTED, 16)
+	refresh_left = 0.0
 	if show_shop:
 		_refresh_shop()
 	elif show_conditions:
@@ -278,22 +380,35 @@ func _build_conditions() -> void:
 	for i in names.size():
 		var tile := Panel.new()
 		conditions.add_child(tile)
-		tile.position = Vector2(18, 114 + 62 * i)
-		tile.size = Vector2(310, 56)
+		tile.position = Vector2(18, 109 + 55 * i)
+		tile.size = Vector2(310, 50)
 		tile.add_theme_stylebox_override("panel", UI.box(UI.DEEP))
-		var caption := UI.label(tile, names[i], 14, UI.TEXT, true)
+		var caption := UI.label(tile, names[i], 16, UI.TEXT, true)
 		caption.position = Vector2(12, 5)
 		var loss := UI.label(tile, "", 14, UI.MINT, true)
 		loss.position = Vector2(243, 4)
 		loss.size = Vector2(55, 22)
 		loss.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		var hint := UI.label(tile, "", 12, UI.MUTED)
-		hint.position = Vector2(12, 29)
+		var hint := UI.label(tile, "", 14, UI.MUTED)
+		hint.position = Vector2(12, 26)
 		factors.append({"loss": loss, "hint": hint})
+	recommendation = UI.action(conditions, "", 178, 38)
+	recommendation.position = Vector2(18, 390)
+	UI.button(recommendation, UI.GOLD, UI.DEEP, 16)
+	recommendation.pressed.connect(_open_catalog)
+	talents = UI.action(conditions, "Talenty  T", 122, 38)
+	talents.position = Vector2(206, 390)
+	talents.pressed.connect(game.toolbar._toggle_talents)
+	UI.button(talents, UI.BLUE, UI.TEXT, 16)
 	clean_button = UI.action(conditions, "", 310, 38)
 	clean_button.position = Vector2(18, 437)
 	UI.button(clean_button, UI.MINT, UI.DEEP)
 	clean_button.pressed.connect(_clean_desk)
+
+
+func _open_catalog() -> void:
+	if game.office_visible() and is_instance_valid(selected) and offer_id > 0:
+		game.build_item(offer_id, selected.workplace_id)
 
 
 func _clean_desk() -> void:
@@ -305,6 +420,18 @@ func _clean_desk() -> void:
 func _refresh_conditions() -> void:
 	refresh_left = 0.25
 	var r: Dictionary = game.conditions.report(game, selected)
+	# Podpowiedź używa tych samych warunków, które wpływają na pracę.
+	if r.light > 0:
+		offer_id = CatalogManager.LAMP_ID
+		recommendation.text = "Wybierz lampę"
+	elif r.heat > 0:
+		offer_id = CatalogManager.COOLER_ID
+		recommendation.text = "Klimatyzacja"
+	else:
+		offer_id = CatalogManager.PLANT_ID
+		recommendation.text = "Dodaj roślinę"
+	recommendation.tooltip_text = "Otwórz katalog i sprawdź zasięg przy tym stanowisku."
+	talents.tooltip_text = "Ergonomia daje teraz +%d komfortu." % (book.talents.ranks[4] * 3)
 	score.text = "Komfort   %d / 100" % r.total
 	score.add_theme_color_override("font_color", UI.MINT if r.total >= 70 else (UI.GOLD if r.total >= 50 else Finance.LOSS))
 	bonus.text = "Baza i premie  %d     •     Straty  %d" % [r.base, r.noise + r.dirt + r.heat + r.crowd + r.light]

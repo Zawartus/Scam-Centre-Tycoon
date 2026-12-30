@@ -25,6 +25,7 @@ var affordable := true
 
 
 func _ready() -> void:
+	texture_filter = TEXTURE_FILTER_NEAREST
 	unlocked = Progress.REQUIRES[index].is_empty()
 	if Engine.is_editor_hint():
 		return
@@ -75,25 +76,32 @@ func _draw() -> void:
 	var border := ink if hovered or level > 0 else (UI.EDGE if unlocked else UI.TILE)
 	draw_style_box(UI.box(fill, border, 9, 2 if level > 0 else 1), Rect2(Vector2.ZERO, size))
 	draw_style_box(UI.box(ink.darkened(0.69)), Rect2(14, 14, 40, 40))
-	var glyph: Array = GLYPHS[index] if unlocked else LOCK
+	# Widoczna ikona opisuje również talent, którego jeszcze nie można kupić.
+	var glyph: Array = GLYPHS[index]
 	for y in glyph.size():
 		for x in glyph[y].length():
 			if glyph[y][x] == "#":
 				draw_rect(Rect2(19 + 3*x, 20 + 3*y, 3, 3), ink)
-	var font := ThemeDB.fallback_font
-	draw_string(font, Vector2(65, 30), Progress.TITLES[index], HORIZONTAL_ALIGNMENT_LEFT, 164, 16, UI.TEXT if unlocked else UI.MUTED)
+	var font := UI.PixelFont.get_font()
+	draw_string(font, Vector2(65, 30), Progress.TITLES[index], HORIZONTAL_ALIGNMENT_LEFT, 164, 18, UI.TEXT if unlocked else UI.MUTED)
 	var limit: int = Progress.LIMITS[index]
 	var caption := "Poziom %d / %d" % [level, limit]
 	if not unlocked:
 		caption = "Zablokowany"
 	elif level == limit:
 		caption = "Maksymalny poziom"
-	draw_string(font, Vector2(65, 49), caption, HORIZONTAL_ALIGNMENT_LEFT, 164, 12, ink)
-	draw_string(font, Vector2(15, 79), Progress.EFFECTS[index], HORIZONTAL_ALIGNMENT_LEFT, 212, 14, UI.TEXT if unlocked else UI.MUTED)
+	draw_string(font, Vector2(65, 49), caption, HORIZONTAL_ALIGNMENT_LEFT, 164, 14, ink)
+	draw_string(font, Vector2(15, 79), Progress.EFFECTS[index], HORIZONTAL_ALIGNMENT_LEFT, 212, 15, UI.TEXT if unlocked else UI.MUTED)
 	var width := (156.0 - (limit - 1) * 5) / limit
 	for i in limit:
 		draw_style_box(UI.box(ink if level > i else UI.EDGE, Color.TRANSPARENT, 2), Rect2(16 + i*(width+5), 102, width, 6))
-	var action := "+" if unlocked and affordable else "–"
+	if not unlocked:
+		for y in LOCK.size():
+			for x in LOCK[y].length():
+				if LOCK[y][x] == "#":
+					draw_rect(Rect2(196 + 2*x, 95 + 2*y, 2, 2), UI.MUTED)
+		return
+	var action := "+" if affordable else "–"
 	if level == limit:
 		action = "✓"
 	var bright := unlocked and (affordable or level == limit)

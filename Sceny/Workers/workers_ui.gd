@@ -3,6 +3,9 @@ extends Control
 signal close_requested
 signal profile_selected
 signal locate_requested(worker: WorkerData)
+signal desk_requested(worker: WorkerData)
+signal task_requested(worker: WorkerData)
+signal build_requested
 signal break_requested(worker: WorkerData)
 signal auto_breaks_toggled(worker: WorkerData, enabled: bool)
 signal assignment_requested(worker: WorkerData)
@@ -19,28 +22,59 @@ const UI = preload("res://Skrypty/ui_style.gd")
 
 var cleaning := preload("res://Sceny/Workers/cleaning_panel.gd").new()
 var locate_button: Button
+var station_button: Button
+var build_button: Button
+var hiring_for := -1
 var dragging := false
 var drag_offset := Vector2.ZERO
 var selection: Array[int] = [0, 0]
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("9caeb8"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("0d1426dd"))
 
 
 func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
-	window_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	UI.font(drag_handle, 20, UI.DEEP)
+	var frame := UI.box(Color("a5bac4"), UI.EDGE, 10, 4)
+	frame.set_content_margin_all(18)
+	frame.shadow_color = Color("060d1d99")
+	frame.shadow_size = 8
+	window_panel.add_theme_stylebox_override("panel", frame)
+	drag_handle.add_theme_stylebox_override("normal", UI.box(UI.PANEL, UI.EDGE))
+	UI.font(drag_handle, 20, UI.TEXT)
 	UI.font(empty_team, 20, UI.DEEP)
 	var close: Button = drag_handle.get_node("Close")
 	UI.button(close, UI.BLUE, UI.TEXT, 20)
 	close.pressed.connect(func(): close_requested.emit())
-	locate_button = UI.action(drag_handle, "Pokaż w biurze", 204, 34)
+	station_button = UI.action(drag_handle, "Stanowisko", 156, 34)
+	station_button.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	station_button.offset_left = -393
+	station_button.offset_right = -237
+	station_button.offset_top = -17
+	station_button.offset_bottom = 17
+	station_button.pressed.connect(func():
+		var worker := current_employee()
+		if worker:
+			desk_requested.emit(worker))
+	UI.button(station_button, UI.MINT, UI.DEEP, 18)
+	build_button = UI.action(drag_handle, "Postaw biurko", 189, 34)
+	build_button.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	build_button.offset_left = -230
+	build_button.offset_right = -41
+	build_button.offset_top = -17
+	build_button.offset_bottom = 17
+	build_button.pressed.connect(build_requested.emit)
+	UI.button(build_button, UI.GOLD, UI.DEEP, 18)
+	locate_button = UI.action(drag_handle, "Pokaż w biurze", 189, 34)
 	locate_button.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	locate_button.position = Vector2(drag_handle.size.x - 257, (drag_handle.size.y - 34) / 2)
+	locate_button.offset_left = -230
+	locate_button.offset_right = -41
+	locate_button.offset_top = -17
+	locate_button.offset_bottom = 17
 	locate_button.pressed.connect(_locate)
 	tabs.tab_changed.connect(func(_tab):
+		hiring_for = -1
 		_update_summary()
 		if visible:
 			profile_selected.emit())
@@ -87,6 +121,30 @@ func _on_window_visibility_changed() -> void:
 	if visible:
 		_update_summary()
 		_refresh_statuses()
+	else:
+		hiring_for = -1
+
+
+func current_employee() -> WorkerData:
+	if tabs.current_tab == 1 and selection[1] < worker_list.get_child_count():
+		return worker_list.get_child(selection[1]).worker_data
+	return null
+
+
+func focus_employee(worker: WorkerData) -> void:
+	var index := WorkerManager.employees.find(worker)
+	if index < 0:
+		return
+	tabs.current_tab = 1
+	_select(worker_list, 1, index)
+	var scroll: ScrollContainer = worker_list.get_node("../Scroll")
+	scroll.ensure_control_visible(scroll.get_node("Roster").get_child(index))
+
+
+func begin_hiring(number: int) -> void:
+	tabs.current_tab = 0
+	hiring_for = number
+	_update_summary()
 
 
 func _locate() -> void:
@@ -95,9 +153,17 @@ func _locate() -> void:
 
 
 func _update_summary() -> void:
-	drag_handle.text = "Dział kadr      /      Zespół: %d      •      Stanowiska: %d      •      Wolne etaty: %d" % [
+	drag_handle.text = "  Dział kadr    /    Zespół %d z %d    •    Wolne etaty %d" % [
 		WorkerManager.employees.size(), WorkerManager.workplace_capacity, WorkerManager.free_workers
 	]
+	if hiring_for > 0:
+		drag_handle.text = "  Rekrutacja    /    Nowa osoba zajmie biurko %02d" % hiring_for
+	for card in candidate_list.get_children():
+		if card.hiring_for != hiring_for:
+			card.hiring_for = hiring_for
+			card._update_actions()
+	build_button.visible = tabs.current_tab == 0 and WorkerManager.free_workers == 0
+	_update_station_button()
 	var empty := WorkerManager.employees.is_empty()
 	locate_button.visible = tabs.current_tab == 1 and not empty
 	if not empty:
@@ -105,6 +171,13 @@ func _update_summary() -> void:
 	worker_list.visible = not empty
 	tabs.get_node("Pracownicy/Scroll").visible = not empty
 	empty_team.visible = empty
+
+
+func _update_station_button() -> void:
+	var worker := current_employee()
+	station_button.visible = worker != null and worker.has_workplace()
+	if station_button.visible:
+		station_button.text = "Biurko %02d  →" % worker.workplace_id
 
 
 func _on_drag_handle_gui_input(event: InputEvent) -> void:
@@ -136,7 +209,9 @@ func _fill(list: VBoxContainer, people: Array[WorkerData], page: int) -> void:
 		var worker := people[i]
 		var card = employee_card_scene.instantiate()
 		list.add_child(card)
+		card.hiring_for = hiring_for
 		card.setup(worker, page == 0)
+		card.task_requested.connect(task_requested.emit)
 		card.break_requested.connect(break_requested.emit)
 		card.auto_breaks_toggled.connect(auto_breaks_toggled.emit)
 		card.assignment_requested.connect(assignment_requested.emit)
@@ -153,6 +228,7 @@ func _fill(list: VBoxContainer, people: Array[WorkerData], page: int) -> void:
 
 
 func _refresh_statuses() -> void:
+	_update_station_button()
 	var roster: VBoxContainer = worker_list.get_node("../Scroll/Roster")
 	for i in roster.get_child_count():
 		_update_entry(roster.get_child(i), worker_list.get_child(i).worker_data, 1)
@@ -181,6 +257,7 @@ func _select(list: VBoxContainer, page: int, index: int, from_click := false) ->
 	if from_click and selection[page] != index:
 		profile_selected.emit()
 	selection[page] = maxi(0, index)
+	_update_station_button()
 	var roster: VBoxContainer = list.get_node("../Scroll/Roster")
 	for i in list.get_child_count():
 		var active := i == selection[page]

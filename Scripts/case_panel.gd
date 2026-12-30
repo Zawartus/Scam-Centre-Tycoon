@@ -9,6 +9,7 @@ var elapsed := 0.0
 signal team_requested
 
 var book: Economy
+var assignee: WorkerData
 var team_rows: Array[Dictionary] = []
 var assignment_info: Label
 var board: Panel
@@ -51,10 +52,15 @@ func setup(audio) -> void:
 	back.size = back.custom_minimum_size
 	back.pressed.connect(go_back)
 	book.changed.connect(_tick)
+	visibility_changed.connect(func():
+		if not visible:
+			assignee = null)
+	WorkerManager.employees_changed.connect(_refresh_staff)
 	hide()
 
 
-func open() -> void:
+func open(worker: WorkerData = null) -> void:
+	assignee = worker if WorkerManager.employees.has(worker) else null
 	show()
 	_list()
 
@@ -129,13 +135,25 @@ func _client(def: ScamDefinition, x: int, y: int, side: int) -> TextureRect:
 	return portrait
 
 
+func _refresh_staff() -> void:
+	if not visible:
+		return
+	if assignee and not WorkerManager.employees.has(assignee):
+		assignee = null
+	if section == "list":
+		_list()
+	elif section == "team":
+		_team()
+
+
 func _tick() -> void:
 	if visible and section == "list" and xp.get_meta("total") != book.office.total():
 		_list()
 
 
 func _list() -> void:
-	_page("list", "Scamy    /    Lista rozmów", UI.TEXT)
+	var heading := "Zadanie    /    " + assignee.employee_name if assignee else "Scamy    /    Lista rozmów"
+	_page("list", heading, UI.TEXT)
 	var total := book.office.total()
 	var step := Economy.OfficeProgress.PER_LEVEL
 	var value := total % step
@@ -153,9 +171,15 @@ func _list() -> void:
 			break
 	var goal := _label(next, 545, 86, 405, 34, 15, UI.MINT, true)
 	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_label("XP za nowy rekord w każdej kategorii     •     Biurka +%d     /     Pracownicy +%d     /     Dekoracje +%d" % [
-		Economy.OfficeProgress.DESK, Economy.OfficeProgress.HIRE, Economy.OfficeProgress.DECOR],
-		30, 118, 920, 25, 14, UI.MUTED)
+	if assignee:
+		var job: ScamDefinition = book.cases.get(assignee.scam_id)
+		var place := "Biurko %02d" % assignee.workplace_id if assignee.has_workplace() else "Bez stanowiska"
+		_label("%s    •    Obecne zadanie    /    %s" % [place, job.display_name if job else "Zwykła obsługa"],
+			30, 118, 920, 25, 16, UI.SKY)
+	else:
+		_label("XP za nowy rekord w każdej kategorii     •     Biurka +%d     /     Pracownicy +%d     /     Dekoracje +%d" % [
+			Economy.OfficeProgress.DESK, Economy.OfficeProgress.HIRE, Economy.OfficeProgress.DECOR],
+			30, 118, 920, 25, 14, UI.MUTED)
 	var y := 155
 	for def: ScamDefinition in book.cases.values():
 		var won: bool = ScamManager.is_unlocked(def)
@@ -175,10 +199,46 @@ func _list() -> void:
 		if locked:
 			state = "Poz. %d   •   za %d XP" % [def.required_level, Economy.OfficeProgress.required(def.required_level) - total]
 		_label(state, 540, y + 20, 170, 45, 15, tint, true)
-		var button := _action("Zarządzaj" if won else ("Zablokowany" if locked else "Rozpocznij"), 735, y + 21, 192, _select.bind(def), tint)
-		button.disabled = locked
+		if won and assignee:
+			var same := assignee.scam_id == String(def.id)
+			var full := ScamManager.assigned_count(String(def.id)) >= ScamManager.MAX_ASSIGNED
+			var caption := "Odepnij" if same else ("Limit miejsc" if full else "Przypisz")
+			var shortcut := _action(caption, 735, y + 21, 192, _choose_task.bind(def), UI.GOLD if same else tint)
+			shortcut.disabled = full and not same
+		else:
+			var button := _action("Zarządzaj" if won else ("Zablokowany" if locked else "Rozpocznij"), 735, y + 21, 192, _select.bind(def), tint)
+			button.disabled = locked
 		y += 89
-	_label("Osiągnij wymagany poziom i wygraj rozmowę, aby przypisać scam nawet 3 pracownikom.", 30, 510, 915, 34, 14, UI.MUTED)
+	if assignee:
+		_label("Zadanie rozpocznie się po zajęciu biurka. Zmiana zadania zeruje postęp bieżącej rozmowy.", 30, 510, 915, 34, 15, UI.MUTED)
+	else:
+		_label("Osiągnij wymagany poziom i wygraj rozmowę, aby przypisać scam nawet 3 pracownikom.", 30, 510, 915, 34, 14, UI.MUTED)
+
+
+func _choose_task(def: ScamDefinition) -> void:
+	if not visible or not assignee or not WorkerManager.employees.has(assignee):
+		return
+	var id := "" if assignee.scam_id == String(def.id) else String(def.id)
+	if not assignee.scam_id.is_empty() and assignee.job_seconds > 0.0:
+		_page("confirm", "Zadanie    /    " + assignee.employee_name, UI.TEXT)
+		var task := "Zwykła obsługa" if id.is_empty() else def.display_name
+		_label("Nowe zadanie    •    " + task, 62, 151, 860, 62, 26, UI.GOLD)
+		_label("Zmiana zadania przerwie trwającą rozmowę i wyzeruje jej postęp. Przerwa przy biurku pozwala go zachować.", 62, 222, 780, 80, 19, UI.TEXT)
+		_action("Potwierdź zmianę", 62, 340, 224, _apply_task.bind(id))
+		_action("Wróć", 302, 340, 145, _list, UI.MUTED)
+		return
+	_apply_task(id)
+
+
+func _apply_task(id: String) -> void:
+	if not visible or not assignee:
+		return
+	if ScamManager.assign(assignee, id):
+		sfx.play(&"key")
+		hide()
+	else:
+		sfx.play(&"blocked")
+		_list()
 
 
 func _select(def: ScamDefinition) -> void:
@@ -337,7 +397,10 @@ func _finish(reported: bool, payout: int, suspicion: int) -> void:
 	if not reported:
 		summary = "Wypłata trafiła na konto. Przypisz do 3 osób. Każda dostanie premię $%d za ukończoną rozmowę (bazowo %d s)." % [current.completion_bonus, current.duration_seconds]
 	_label(summary, 357, 276, 535, 85, 17, UI.MUTED)
-	_action("Spróbuj ponownie" if reported else "Przypisz pracownikowi", 357, 389, 258, _begin if reported else _team)
+	if assignee and not reported:
+		_action("Przypisz zadanie", 357, 389, 258, _choose_task.bind(current))
+	else:
+		_action("Spróbuj ponownie" if reported else "Przypisz pracownikowi", 357, 389, 258, _begin if reported else _team)
 	_action("Lista rozmów", 633, 389, 190, _list, UI.MUTED)
 
 
@@ -366,6 +429,7 @@ func _team() -> void:
 		panel.add_theme_stylebox_override("panel", style)
 		var row := UI.row(panel, 15)
 		var icon := TextureRect.new()
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.texture = Portrait.new().make(worker)
 		icon.texture_filter = TEXTURE_FILTER_NEAREST
 		icon.custom_minimum_size = Vector2(52, 52)

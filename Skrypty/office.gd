@@ -5,13 +5,40 @@ const FLOOR := preload("res://Assety/Map_layers/floorbase.png")
 const WALL := preload("res://Assety/Map_layers/wall.png")
 const RIM := Color("786f82")
 const WORN := Color("877e92")
+const Details = preload("res://Skrypty/office_details.gd")
+const WINDOWS := [26, 114]
+const CLOCK := Vector2(338, 42)
+var window: Texture2D
+var noticeboard: Texture2D
+var dial: Texture2D
+var clock_step := 0
+var focused := Vector2.INF
 @onready var grid: GridContainer = $"../Grid_Node_2D/Grid"
 
 
 func _ready() -> void:
 	texture_filter = TEXTURE_FILTER_NEAREST
+	var details := Details.new()
+	window = details.window()
+	noticeboard = details.noticeboard()
+	dial = details.dial()
+	ScamManager.economy.changed.connect(_time_changed)
+	_time_changed()
 	grid.resized.connect(queue_redraw)
 	grid.visibility_changed.connect(queue_redraw)
+
+
+func highlight(point: Vector2) -> void:
+	if point != focused:
+		focused = point
+		queue_redraw()
+
+
+func _time_changed() -> void:
+	var step := floori(ScamManager.economy.elapsed / 5.0)
+	if clock_step != step:
+		clock_step = step
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -22,7 +49,10 @@ func _draw() -> void:
 	var left := grid_transform * Vector2(0, grid.size.y)
 	var scale_px := Vector2(right.x - left.x, front.y - rear.y) / FLOOR.get_size()
 	draw_set_transform(Vector2(left.x, rear.y), 0.0, scale_px)
-	# Ciemniejsza, dwupikselowa krawędź z przodu oraz cień przy listwach.
+	# Podest złożony z tych samych rombów co podłoga.
+	draw_texture(FLOOR, Vector2(0, 10), Color("171327b0"))
+	draw_texture(FLOOR, Vector2(0, 7), Color("4a4664"))
+	draw_texture(FLOOR, Vector2(0, 5), Color("645977"))
 	draw_texture(FLOOR, Vector2(0, 2), RIM)
 	draw_texture(FLOOR, Vector2(0, 1), Color("8a8097"))
 	draw_texture(FLOOR, Vector2.ZERO)
@@ -38,9 +68,41 @@ func _draw() -> void:
 		_wall_marks(side)
 	draw_set_transform(Vector2(left.x, rear.y), 0.0, scale_px)
 	_floor_marks()
+	for x in WINDOWS:
+		draw_texture(window, Vector2(x, 30 - x / 2))
+		if not grid.is_visible_in_tree():
+			_sun(x)
+	draw_texture(noticeboard, Vector2(244, -21))
+	draw_texture(dial, CLOCK - Vector2(12, 18))
+	var hand := Vector2.UP.rotated(TAU * clock_step / 12.0)
+	for i in 8:
+		var step := (hand * i).round()
+		draw_rect(Rect2(CLOCK + Vector2(step.x, step.y + floorf(step.x / 2.0)) - Vector2.ONE, Vector2(2, 2)), Color("ce5254"))
 	if grid.is_visible_in_tree():
 		draw_set_transform_matrix(grid_transform)
 		_build_grid()
+	elif focused.is_finite():
+		# Podświetlenie pod nogami biurka, a nie na ekranie komputera.
+		draw_set_transform(focused, 0)
+		var gold := Color("ffe28a")
+		for i in 4:
+			var corner := Vector2(0, -84).rotated(i * PI / 2)
+			var next := corner.rotated(PI / 2)
+			var edge := PackedVector2Array()
+			for t in [0.0, 0.26, 0.74, 1.0]:
+				edge.append(corner.lerp(next, t) * Vector2(1, 0.5))
+			draw_multiline(edge, Color("594256"), 7)
+			draw_multiline(edge, gold, 4)
+
+
+# Światło pada z lewej ściany, po stronie pól z premią światła dziennego.
+func _sun(x: int) -> void:
+	for pane in [6, 24, 42]:
+		for i in 16:
+			var start := Vector2(x + pane + 24, 102 - (x + pane) / 2.0 + 12)
+			var color := Color("ffedc1", 0.19 - i * 0.007)
+			for j in 7:
+				draw_rect(Rect2(start + Vector2(2*(i+j), i-j), Vector2(2, 2)), color)
 
 
 func _wall_marks(side: int) -> void:

@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 const PixelFont = preload("res://Skrypty/pixel_font.gd")
@@ -29,7 +30,11 @@ static func box(fill: Color, edge: Color = Color.TRANSPARENT, radius := 4, line 
 
 
 static func panel(node: Control, fill := BLUE) -> void:
-	node.add_theme_stylebox_override("panel", box(fill, DEEP, 6, 3))
+	var frame := box(fill, DEEP, 7, 3)
+	frame.shadow_color = Color("050d2199")
+	frame.shadow_size = 5
+	frame.shadow_offset = Vector2(0, 3)
+	node.add_theme_stylebox_override("panel", frame)
 
 
 static func font(node: Control, px: int, color: Color, _bold := false) -> void:
@@ -89,6 +94,31 @@ static func spacer(parent: Node) -> void:
 
 # Ikony paska są rysowane raz, w całkowitej skali. Kolor # zależy od kontekstu.
 const ICONS := {
+	"calendar": [
+		"..dd....dd..", ".dwwddddwwd.", "darrarraarrd", "drrrrrrrrrrd",
+		"dwwwwwwwwwwd", "dwDDwDDwDDwd", "dwwwwwwwwwwd", "dwDDwrrwDDwd",
+		"dwwwwwwwwwwd", "dbbbbbbbbbbd", ".dddddddddd."
+	],
+	"funds": [
+		"....dddddd..", "...d###w#d..", "..d##ww#dd..", ".dddddddddd.",
+		"daaaaaaaaayd", "daaooooooood", "daaooDDDDDDD", "daaooDwwaayD",
+		"daaooDDDDDDD", "doooooooooOd", ".dddddddddd."
+	],
+	"star": [
+		".....dd.....", "....dwyd....", "....dyyd....", ".dddyyyyddd.",
+		"dwwyyyyyyayd", ".dyyyyyaaad.", "..dyyyaaad..", "..dyyayaad..",
+		".dyyaadaaad.", ".daad..daad.", ".ddd....ddd."
+	],
+	"headset": [
+		"....dddd....", "..ddwwwwdd..", ".dwbddddbwd.", ".dbd....dbd.",
+		"dVbd....dbVd", "dVvd....dvVd", "dVvd....dvVd", "dVvd....dvVd",
+		".dd..dd..bd.", "....d##bbb..", ".....dd....."
+	],
+	"shield": [
+		".....dd.....", "..dddwwddd..", "ddwbbbbbbwdd", "dwbbbwwbbbwd",
+		"dbbVyyyyVbbd", "dbbVayyaVbbd", ".dbVyyyyVbd.", ".dbVVaaVVbd.",
+		"..dbVvvVbd..", "...dbvvbd...", "....dbbd....", ".....dd....."
+	],
 	"mail": ["..........","##########","##......##","#.#....#.#","#..#..#..#","#...##...#","#........#","#........#","##########",".........."],
 	"bars": ["##########",".#..##..#.",".#..##..#.",".#..##..#.",".#..##..#.",".#..##..#.",".#..##..#.",".#..##..#.",".#..##..#.","##########"],
 	"monitor": ["##########","#........#","#.###....#","#........#","#....###.#","#........#","##########","....##....","..######..",".........."],

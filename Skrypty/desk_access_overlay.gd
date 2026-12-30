@@ -95,6 +95,13 @@ func refresh(office) -> void:
 
 func _draw() -> void:
 	var font: Font = UI.PixelFont.get_font()
+	if game and game.advised_desk > 0:
+		for item in game.placed_furniture:
+			if game._is_workplace(item) and item.workplace_id == game.advised_desk and not closed.has(item):
+				var p: Vector2 = item.get_global_transform_with_canvas().origin + Vector2(-46, 3)
+				draw_style_box(_tag, Rect2(p.round(), Vector2(92, 24)))
+				draw_string(font, p.round() + Vector2(0,17), "Biurko %02d" % item.workplace_id, HORIZONTAL_ALIGNMENT_CENTER, 92, 16, UI.DEEP)
+				break
 	for desk in closed:
 		if not is_instance_valid(desk):
 			continue

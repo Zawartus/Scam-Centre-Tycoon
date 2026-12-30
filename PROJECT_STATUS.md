@@ -1,5 +1,28 @@
 # Scam Center Tycoon — stan projektu i plan testów
 
+## Etap 18 — biuro, kadry i drzewko talentów • po scaleniu 05d5e91
+
+### Jak przejść od budowy do pracy
+
+1. Kliknij licznik zespołu w lewym górnym rogu albo naciśnij **V**. Jeśli brakuje etatów, wśród kandydatów jest przycisk **Postaw biurko**. Otwiera budowę z wybranym meblem. Pierwsze kliknięcie pola pokazuje podgląd, drugie zatwierdza zakup.
+2. Wróć do biura i kliknij puste biurko lewym przyciskiem. Możesz wskazać zatrudnioną osobę bez przydziału lub zacząć rekrutację na to konkretne miejsce. Po podpisaniu umowy pracownik idzie do wybranego biurka. Zamknięcie kadr lub zmiana zakładki kasuje cel rekrutacji. Zwykła rekrutacja uruchomiona przez **V** zachowuje dotychczasowy ręczny wybór miejsca.
+3. Na zajętym stanowisku przycisk **Teczka** wybiera właściwą osobę w kadrach. Przycisk **Biurko** w nagłówku kadr prowadzi do jej stanowiska. **Pokaż w biurze** nadal śledzi osobę, również podczas spaceru.
+4. **Zadanie**, kliknięcie stawki na teczce albo **C** przy wybranej osobie otwiera listę rozmów dla niej. Odblokowany scenariusz można przypisać lub odpiąć. Zmiana w trakcie rozmowy wymaga potwierdzenia. Na czas decyzji symulacja czeka. Po powrocie z okna zadania widać tę samą teczkę albo stanowisko. Poza tym kontekstem **C** otwiera zarządzanie zespołem.
+5. Przy biurku otwórz **Warunki**. Gdy brakuje światła, skrót prowadzi do lampy. Przy nadmiernej temperaturze proponuje klimatyzator, w pozostałych przypadkach roślinę. Katalog oznacza numer docelowego biurka i pokazuje, czy znajduje się w zasięgu. Przed zakupem sprawdź też komunikat o dostępie do krzesła. **Talenty** otwierają drzewko z możliwością powrotu do tych samych warunków. Ergonomia zmienia komfort od razu.
+
+### Jak są połączone skrypty
+
+- `Skrypty/test.gd` koordynuje przejścia między widokami. `workers_ui.gd` pamięta w `hiring_for` tylko numer biurka w bieżącej rekrutacji. Sygnał `WorkerManager.worker_hired` dopiero po przyjęciu kandydata uruchamia `assign_employee()`. Ta sama funkcja obsługuje listę przy biurku i PPM. Nadal jest jeden limit zatrudnienia i jeden system tras.
+- `Skrypty/desk_overlay.gd` wyświetla obsadę, paski potrzeb, warunki i sprzęt. `Scripts/case_panel.gd` przechowuje wybraną osobę do zamknięcia panelu. Obowiązujące uprawnienia, limit zespołu i przypisania sprawdza istniejący `ScamManager.assign()`. Nie zmieniono stawek, cen, zasad talentów ani formatu zapisu v9.
+- `Skrypty/office_details.gd` tworzy w Godocie pikselowe okna, tablicę i tarczę. `office.gd` ustawia je na ścianach, rysuje światło i podświetlenie pod biurkiem. Zegar czyta bieżący czas dnia. Oświetlenie jest dekoracyjne, premie wylicza nadal `office_conditions.gd`. `ui_style.gd` zawiera ikony. Pasek, kafelki talentów i wykres finansów używają tego samego kroju co teczki.
+- Pasek pod gwiazdą pokazuje postęp zespołu do kolejnego punktu talentu. Pasek pod słuchawkami dotyczy osobnego poziomu biura. Saldo w katalogu otwiera finanse bez porzucania podglądu mebla.
+
+### Weryfikacja
+
+Godot 4.8. Dziesięć wcześniejszych zestawów zaliczyło 680 sprawdzeń. Nowy `godot --headless --path . --script res://tests/office_links.gd` zaliczył 34 sprawdzenia przejść, anulowania rekrutacji, sprzętu, talentów, komfortu, zadania i powrotu. Łącznie **714/714** w 11 zestawach. Test dodaje budżet i odblokowuje przykładową rozmowę wyłącznie w osobnym procesie.
+
+Dodatkowo sprawdzono w silniku 17 interakcji za pomocą zdarzeń myszy i powtórzono ścieżkę z `office_links` z renderowaniem 1280 × 720. Przy 1024 × 768, 1280 × 720, 1920 × 1080 i 1920 × 810 sprawdzono granice 16 elementów interfejsu. To sprawdzenie geometrii. Czytelność w długiej rozgrywce z pełnym biurem warto jeszcze ocenić ręcznie.
+
 ## Etap 17 — scalenie EnvoMCP i BartekenvMCP • 30.12.2026
 
 Punkty wyjścia to `EnvoMCP` (`c9089e0`) i `BartekenvMCP` (`7541590`). Przy rozwiązywaniu 16 konfliktów pierwszeństwo miał interfejs i sposób obsługi biura z EnvoMCP. Starsze wpisy poniżej opisują poprzednie wersje gry.

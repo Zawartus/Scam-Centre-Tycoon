@@ -134,7 +134,7 @@ func refresh() -> void:
 
 
 func _draw_graph() -> void:
-	var font := ThemeDB.fallback_font
+	var font := UI.PixelFont.get_font()
 	var w := graph.size.x
 	var days := book.history.size()
 	if days == 0:

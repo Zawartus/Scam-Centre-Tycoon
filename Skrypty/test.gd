@@ -37,6 +37,7 @@ var worker_menu_choices: Dictionary = {}
 
 
 #przenoszenie mebli
+var advised_desk := -1
 var moving_furniture: bool = false
 var previous_position: Vector2
 var previous_cells: Array = []
@@ -66,6 +67,10 @@ func _ready() -> void:
 	add_child(walks)
 	walks.setup(self)
 	workers.locate_requested.connect(walks.locate)
+	workers.desk_requested.connect(show_station)
+	workers.task_requested.connect(toolbar._toggle_cases)
+	workers.build_requested.connect(build_item.bind(CatalogManager.DESK_ID))
+	WorkerManager.worker_hired.connect(_assign_new_hire)
 	WorkerManager.employees_changed.connect(_on_employees_changed)
 	workers.break_requested.connect(_on_break_requested)
 	workers.auto_breaks_toggled.connect(_set_auto_breaks)
@@ -84,7 +89,7 @@ func _ready() -> void:
 	$HUD.move_child(desk_overlay, 0)
 	desk_overlay.setup(self)
 	book.talents.ranks_changed.connect(_refresh_comfort.bind(true))
-	walks.seating_changed.connect(_refresh_comfort)
+	walks.seating_changed.connect(_refresh_comfort.bind(true))
 	workers.close_requested.connect(_set_views.bind(false, false))
 	catalog.close_requested.connect(_set_views.bind(false, false))
 
@@ -121,6 +126,7 @@ func cancel_placement() -> void:
 
 func _set_views(build_open: bool, workers_open: bool, with_sound := true) -> void:
 	desk_overlay.clear()
+	advised_desk = -1
 	if with_sound and (picker.visible or catalog.visible != build_open or workers.visible != workers_open):
 		if workers_open:
 			sfx.play(&"paper")
@@ -179,6 +185,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_furniture_selected() -> void:
+	advised_desk = -1
 	if CatalogManager.selected_furniture:
 		sfx.play(&"click")
 	if object:
@@ -290,6 +297,7 @@ func _preview_comfort() -> void:
 		return
 	# Kolor liczymy od miejsca podglądu. Statystyki nadal używają ostatniej pozycji.
 	var affected := 0
+	var reaches_target := false
 	for cell in grid.get_children():
 		if objectCells.has(cell):
 			continue
@@ -302,7 +310,13 @@ func _preview_comfort() -> void:
 		if _is_workplace(desk) and _range_cells.has(desk.occupied_cells[0]):
 			desk.occupied_cells[0].show_hint(Hint.AFFECTED)
 			affected += 1
-	catalog.show_preview("Biurka w zasięgu   %d" % affected, UI.TEXT)
+			if desk.workplace_id == advised_desk:
+				reaches_target = true
+	if advised_desk > 0:
+		var message := "Biurko %02d w zasięgu" if reaches_target else "Biurko %02d poza zasięgiem"
+		catalog.show_preview(message % advised_desk, UI.MINT if reaches_target else UI.GOLD)
+	else:
+		catalog.show_preview("Biurka w zasięgu   %d" % affected, UI.TEXT)
 
 
 func create_furniture(data: FurnitureData) -> Sprite2D:
@@ -382,6 +396,7 @@ func _place_placement(cells: Array) -> void:
 		toolbar.notify_player("Za mało gotówki na ten zakup.", UI.GOLD)
 		sfx.play(&"blocked")
 		return
+	advised_desk = -1
 	_reset_highlight()
 	object.occupied_cells = cells.duplicate()
 	object.modulate = Color.WHITE
@@ -491,6 +506,54 @@ func upgrade_station(desk, pc: bool) -> bool:
 	desk.queue_redraw()
 	_refresh_comfort(true)
 	return true
+
+
+# Skróty między panelami przechodzą przez ten sam kontroler co przydział z mapy.
+func show_station(worker: WorkerData) -> void:
+	var desk := get_worker_workplace(worker)
+	if not desk or not WorkerManager.employees.has(worker):
+		return
+	_set_views(false, false)
+	camera.reset_view()
+	desk_overlay._select(desk)
+
+
+func show_profile(worker: WorkerData) -> void:
+	if not WorkerManager.employees.has(worker):
+		return
+	_set_views(false, true)
+	workers.focus_employee(worker)
+
+
+func hire_for_station(desk: Sprite2D) -> void:
+	if not placed_furniture.has(desk) or not _is_workplace(desk) or desk.has_worker() or WorkerManager.free_workers < 1:
+		return
+	_set_views(false, true)
+	workers.begin_hiring(desk.workplace_id)
+
+
+func _assign_new_hire(worker: WorkerData) -> void:
+	# Zamknięcie rekrutacji, zmiana zakładki lub wczytanie gry anulują skrót.
+	var number: int = workers.hiring_for
+	if number < 1 or not workers.visible or workers.tabs.current_tab != 0:
+		return
+	workers.hiring_for = -1
+	for desk in placed_furniture:
+		if _is_workplace(desk) and desk.workplace_id == number:
+			if assign_employee(worker, desk):
+				show_station(worker)
+			return
+
+
+func build_item(id: int, station_id := -1) -> void:
+	for data in CatalogManager.furniture_list:
+		if data.furniture_id == id:
+			_set_views(true, false)
+			catalog.filter_category(data.category)
+			CatalogManager.select_furniture(data)
+			advised_desk = station_id
+			toolbar.refresh()
+			return
 
 
 func _begin_assignment(worker: WorkerData) -> void:
@@ -603,6 +666,7 @@ func _on_furniture_menu_pressed(id: int) -> void:
 
 
 func move_furniture(furniture) -> void:
+	advised_desk = -1
 	moving_furniture = true
 	sfx.play(&"click")
 
@@ -641,6 +705,8 @@ func _can_remove_furniture(furniture) -> bool:
 func remove_furniture(furniture) -> void:
 	if not _can_remove_furniture(furniture):
 		return
+	if _is_workplace(furniture) and furniture.workplace_id == advised_desk:
+		advised_desk = -1
 
 	for cell in furniture.occupied_cells:
 		cell.full = false
@@ -791,7 +857,7 @@ func office_visible() -> bool:
 
 func simulation_paused() -> bool:
 	return (book.blocked() or toolbar.dialog.visible or toolbar.controls.visible or furniture_menu.visible
-		or (toolbar.cases.visible and toolbar.cases.section == "encounter"))
+		or (toolbar.cases.visible and toolbar.cases.section in ["encounter", "confirm"]))
 
 
 func _process(delta: float) -> void:

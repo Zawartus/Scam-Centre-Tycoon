@@ -3,6 +3,12 @@ extends Node
 
 signal furniture_selected
 
+# Numery z formatu zapisu v9 służą też do otwierania właściwej karty katalogu.
+const DESK_ID := 1
+const PLANT_ID := 2
+const LAMP_ID := 5
+const COOLER_ID := 6
+
 
 @export var furniture_list: Array[FurnitureData] = []
 var selected_furniture: FurnitureData

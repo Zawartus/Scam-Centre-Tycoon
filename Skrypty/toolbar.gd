@@ -16,6 +16,12 @@ var mail := preload("res://Skrypty/police_mail.gd").new()
 var police := Button.new()
 var gauge := ProgressBar.new()
 var last_heat := -1
+var funds_value: Label
+var points_value: Label
+var level_value: Label
+var heat_value: Label
+var day_label: Label
+var training := ProgressBar.new()
 var book: Economy
 var overview := HBoxContainer.new()
 var game
@@ -44,17 +50,22 @@ func setup(scene) -> void:
 	book = ScamManager.economy
 	add_child(access)
 	add_child(stats)
-	stats.position = Vector2(6, 6)
-	stats.size = Vector2(162, 58)
-	UI.panel(stats)
-	status = UI.label(stats, "", 20, UI.DEEP)
-	status.position = Vector2(12, 6)
-	vacancies = UI.label(stats, "", 20, Color("75ff8e"))
-	vacancies.position = Vector2(12, 28)
-	stats.tooltip_text = "Zatrudnieni / stanowiska. Osoba na przerwie nadal zajmuje etat."
+	stats.position = Vector2(10, 8)
+	stats.size = Vector2(172, 56)
+	UI.panel(stats, UI.PANEL)
+	status = UI.label(stats, "", 18, UI.TEXT)
+	status.position = Vector2(14, 6)
+	vacancies = UI.label(stats, "", 16, UI.MINT)
+	vacancies.position = Vector2(14, 29)
+	stats.tooltip_text = "Otwórz kadry   [V]\nZatrudnieni / stanowiska. Osoba na przerwie nadal zajmuje etat."
+	stats.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	stats.gui_input.connect(func(event):
+		if event is InputEventMouseButton and event.is_action_pressed("LeftMouse") and not modal_open():
+			stats.accept_event()
+			_switch(2))
 	gear = _tool(self, "gear", "Sterowanie i dźwięk", _show_controls)
 	gear.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
-	gear.position = Vector2(size.x - 62, 6)
+	gear.position = Vector2(size.x - 66, 8)
 
 	add_child(dock)
 	dock.add_theme_constant_override("separation", 0)
@@ -75,7 +86,7 @@ func setup(scene) -> void:
 	hint.custom_minimum_size = Vector2(312, 0)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.mouse_filter = MOUSE_FILTER_STOP
-	hint.add_theme_stylebox_override("normal", UI.box(UI.BLUE, UI.DEEP, 5, 3))
+	hint.add_theme_stylebox_override("normal", UI.box(UI.PANEL, UI.DEEP, 5, 3))
 
 	_setup_overview()
 	add_child(controls)
@@ -83,7 +94,7 @@ func setup(scene) -> void:
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 8)
 	controls.add_child(body)
-	UI.label(body, "Biuro    PPM przesuwa widok, kółko zmienia zoom\nB    Budowa               V    Zespół\nLPM    Podgląd, potem ustawienie mebla\nR    Odbicie mebla        PPM    Menu mebla\n!    Biurko bez dojścia. Zostaw wolny bok.\nT    Talenty    F    Finanse    C    Scamy\nEsc    Wróć do biura\nCtrl+S    Zapisz          Ctrl+L    Wczytaj\n\nDymki nad biurkami\nBateria    Niska energia, daj przerwę\nSmutna buźka    Szczęście poniżej 40\nRoślina    Popraw komfort stanowiska\nSerce    Komfort wzrósł do 70 lub więcej", 20)
+	UI.label(body, "Biuro    PPM przesuwa widok, kółko zmienia zoom\nB    Budowa               V    Zespół\nLPM    Podgląd, potem ustawienie mebla\nR    Odbicie mebla        PPM    Menu mebla\n!    Biurko bez dojścia. Zostaw wolny bok.\nT    Talenty    F    Finanse    C    Scamy\nEsc    Wróć do biura\nCtrl+S    Zapisz          Ctrl+L    Wczytaj\n\nDymki nad biurkami\nBateria    Niska energia, daj przerwę\nSmutna buźka    Morale poniżej 40\nRoślina    Popraw komfort stanowiska\nSerce    Komfort wzrósł do 70 lub więcej", 20)
 	UI.label(body, "Głośność", 20, UI.GOLD)
 	effects_slider = _audio_slider(body, "Efekty", game.sfx.effects_volume, game.sfx.set_effects_volume)
 	office_slider = _audio_slider(body, "Tło biura", game.sfx.office_volume, game.sfx.set_office_volume)
@@ -215,7 +226,7 @@ func _tool(parent: Node, kind: String, title: String, action: Callable) -> Butto
 
 func _style_tool(b: Button, active: bool) -> void:
 	UI.button(b, UI.BLUE)
-	var normal := UI.box(UI.TILE if active else UI.BLUE, UI.GOLD if active else UI.DEEP, 6, 3)
+	var normal := UI.box(UI.BLUE if active else UI.PANEL, UI.GOLD if active else UI.DEEP, 6, 3)
 	b.add_theme_stylebox_override("normal", normal)
 
 
@@ -227,7 +238,7 @@ func refresh() -> void:
 	if not game:
 		return
 	access.refresh(game)
-	notice.position.y = 72.0 if (access.visible and access.banner.visible) or game.can_open_build_view else 12.0
+	notice.position.y = 8.0 if game.workers.visible else (72.0 if (access.visible and access.banner.visible) or game.can_open_build_view else 12.0)
 	var mode := 1 if not game.can_open_build_view else (2 if not game.can_open_emplyee_view else 0)
 	if game.picker.visible:
 		mode = 2
@@ -307,57 +318,68 @@ func modal_open() -> bool:
 	return book.blocked() or cases.visible or talents.visible or finance.visible or dialog.visible or controls.visible
 
 
+func _entry(button: Button, icon: String, caption: String, width: int) -> Label:
+	button.custom_minimum_size = Vector2(width, 56)
+	UI.button(button, UI.PANEL)
+	button.icon = UI.icon(icon, UI.MINT, 3)
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	for state in ["normal", "pressed", "hover", "disabled"]:
+		button.get_theme_stylebox(state).content_margin_left = 10
+	var heading := UI.label(button, caption, 14, UI.SKY)
+	heading.name = "Caption"
+	heading.position = Vector2(54, 6)
+	var value := UI.label(button, "", 19, UI.TEXT)
+	value.position = Vector2(54, 23)
+	value.size = Vector2(width - 62, 22)
+	value.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	for line in [heading, value]:
+		line.mouse_filter = MOUSE_FILTER_IGNORE
+	return value
+
+
+func _progress(button: Button, strip: ProgressBar, limit: float, color: Color) -> void:
+	button.add_child(strip)
+	strip.show_percentage = false
+	strip.mouse_filter = MOUSE_FILTER_IGNORE
+	strip.add_theme_font_size_override("font_size", 1)
+	strip.step = 0.0
+	strip.max_value = limit
+	strip.add_theme_stylebox_override("background", UI.box(UI.EDGE, Color.TRANSPARENT, 2))
+	strip.add_theme_stylebox_override("fill", UI.box(color, Color.TRANSPARENT, 2))
+	strip.position = Vector2(54, 46)
+	strip.size = Vector2(button.custom_minimum_size.x - 66, 4)
+
+
 func _setup_overview() -> void:
 	add_child(overview)
 	overview.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
 	overview.grow_horizontal = GROW_DIRECTION_BOTH
 	overview.offset_top = 8
-	overview.offset_bottom = 58
+	overview.offset_bottom = 64
 	overview.add_theme_constant_override("separation", 6)
-	var calendar := VBoxContainer.new()
-	overview.add_child(calendar)
-	calendar.custom_minimum_size.x = 170
-	calendar.alignment = BoxContainer.ALIGNMENT_CENTER
-	forecast = UI.label(calendar, "", 16, UI.GOLD)
-	forecast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	forecast.add_theme_stylebox_override("normal", UI.box(UI.PANEL, UI.DEEP))
-	forecast.custom_minimum_size.y = 29
+	var calendar := UI.action(overview, "", 184, 56)
+	forecast = _entry(calendar, "calendar", "", 184)
+	day_label = calendar.get_node("Caption")
+	calendar.pressed.connect(_toggle_finance)
+	calendar.tooltip_text = "Prognoza zmiany salda na koniec dnia"
 	clock = ProgressBar.new()
-	clock.show_percentage = false
-	clock.max_value = Economy.DAY_SECONDS
-	clock.step = 0.0
-	clock.custom_minimum_size.y = 8
-	clock.add_theme_stylebox_override("background", UI.box(UI.TILE))
-	clock.add_theme_stylebox_override("fill", UI.box(UI.GOLD))
-	calendar.add_child(clock)
-	wallet = UI.action(overview, "", 186, 46)
+	_progress(calendar, clock, Economy.DAY_SECONDS, UI.GOLD)
+	wallet = UI.action(overview, "", 184, 56)
+	funds_value = _entry(wallet, "funds", "Finanse  [F]", 184)
 	wallet.pressed.connect(_toggle_finance)
-	talent_button = UI.action(overview, "", 148, 46)
+	talent_button = UI.action(overview, "", 154, 56)
+	points_value = _entry(talent_button, "star", "Talenty  [T]", 154)
 	talent_button.pressed.connect(_toggle_talents)
-	cases_button = UI.action(overview, "", 172, 46)
+	_progress(talent_button, training, book.talents.PER_POINT, UI.GOLD)
+	cases_button = UI.action(overview, "", 160, 56)
+	level_value = _entry(cases_button, "headset", "Scamy  [C]", 160)
 	cases_button.pressed.connect(_toggle_cases)
-	UI.button(cases_button, UI.BLUE, UI.TEXT, 17)
-	cases_button.add_child(xp_bar)
-	xp_bar.show_percentage = false
-	xp_bar.mouse_filter = MOUSE_FILTER_IGNORE
-	xp_bar.max_value = Economy.OfficeProgress.PER_LEVEL
-	xp_bar.add_theme_stylebox_override("background", UI.box(UI.DEEP, Color.TRANSPARENT, 2))
-	xp_bar.add_theme_stylebox_override("fill", UI.box(UI.GOLD, Color.TRANSPARENT, 2))
-	xp_bar.position = Vector2(10, 39)
-	xp_bar.size = Vector2(152, 5)
+	_progress(cases_button, xp_bar, Economy.OfficeProgress.PER_LEVEL, UI.GOLD)
 	book.office_grew.connect(_on_office_grew)
 	overview.add_child(police)
-	police.custom_minimum_size = Vector2(157, 36)
+	heat_value = _entry(police, "shield", "Policja", 147)
 	police.pressed.connect(_toggle_finance)
-	police.add_child(gauge)
-	gauge.mouse_filter = MOUSE_FILTER_IGNORE
-	gauge.position = Vector2(8, 39)
-	gauge.show_percentage = false
-	gauge.add_theme_font_size_override("font_size", 1)
-	gauge.max_value = Economy.HEAT_LIMIT
-	gauge.add_theme_stylebox_override("background", UI.box(UI.EDGE))
-	gauge.add_theme_stylebox_override("fill", UI.box(UI.MINT))
-	gauge.size = Vector2(141, 5)
+	_progress(police, gauge, Economy.HEAT_LIMIT, UI.MINT)
 
 	talents = preload("res://Sceny/talent_tree.tscn").instantiate()
 	talents.hide()
@@ -370,7 +392,9 @@ func _setup_overview() -> void:
 	finance.mouse_force_pass_scroll_events = false
 	add_child(cases)
 	cases.setup(game.sfx)
-	cases.team_requested.connect(_switch.bind(2))
+	cases.team_requested.connect(func():
+		_switch(2)
+		game.workers.tabs.current_tab = 0)
 	book.changed.connect(_refresh_balance)
 	book.day_closed.connect(_day_report)
 	WorkerManager.employees_changed.connect(_refresh_balance)
@@ -395,42 +419,45 @@ func _refresh_balance() -> void:
 	if last_heat != book.heat:
 		last_heat = book.heat
 		var tint := Finance.LOSS if book.heat >= 80 else (UI.GOLD if book.heat >= 50 else UI.MINT)
-		UI.button(police, UI.PANEL, tint, 17)
-		police.text = "Policja  %d/100" % book.heat
+		heat_value.add_theme_color_override("font_color", tint)
+		heat_value.text = "%d / 100" % book.heat
 		police.tooltip_text = "Wpadka pracownika  +%d–%d pkt i −%d morale.\nZgłoszenie klienta  +%d pkt. Noc  −%d pkt.\nPrzy 100 pkt dostaniesz mail. Łapówka $%d albo więzienie." % [
 			Economy.HEAT_MIN, Economy.HEAT_MAX, Economy.MORALE_LOSS, Economy.HEAT_REPORT, Economy.HEAT_NIGHT, Economy.BRIBE]
 		gauge.value = book.heat
 		gauge.add_theme_stylebox_override("fill", UI.box(tint))
 	var level := book.office_level()
-	cases_button.text = "Scamy C  •  Poz. %d" % level
+	level_value.text = "Poziom %d" % level
 	xp_bar.value = book.office.total() % Economy.OfficeProgress.PER_LEVEL
 	cases_button.tooltip_text = "Poziom biura %d    •    %d / %d XP\nRozmowy i rozwój biura   [C]" % [
 		level, int(xp_bar.value), Economy.OfficeProgress.PER_LEVEL]
 	var net := book.projected_net()
-	wallet.text = "Finanse F  %s" % Finance.dollars(book.balance)
+	funds_value.text = Finance.dollars(book.balance)
 	wallet.tooltip_text = "Finanse i tempo pracy   [F]\nPrognozowane saldo po wypłatach: %s" % Finance.dollars(book.balance + net - book.sales - book.bonuses - book.resale + book.purchases + book.fines)
-	UI.button(wallet, UI.BLUE, Finance.LOSS if book.balance < book.payroll() else UI.GOLD, 17)
-	forecast.text = "Dzień %d  •  %s" % [book.day, Finance.dollars(net, true)]
+	funds_value.add_theme_color_override("font_color", Finance.LOSS if book.balance < book.payroll() else UI.GOLD)
+	day_label.text = "Dzień %d" % book.day
+	forecast.text = Finance.dollars(net, true)
 	forecast.add_theme_color_override("font_color", Finance.tint(net))
 	clock.value = book.elapsed
-	clock.tooltip_text = "Do wypłaty: %d s" % ceili(Economy.DAY_SECONDS - book.elapsed)
+	clock.get_parent().tooltip_text = "Prognoza dnia  %s\nDo wypłaty  %d s" % [forecast.text, ceili(Economy.DAY_SECONDS - book.elapsed)]
 
 
 func _talent_count() -> void:
 	var points := book.talents.available()
-	var caption := "Talenty T" if points == 0 else "Talenty T  •  %d" % points
-	if talent_button.text != caption:
-		talent_button.text = caption
-		talent_button.tooltip_text = "Rozwój biura   [T]   •   Wolne punkty: %d" % points
-		UI.button(talent_button, UI.BLUE, UI.GOLD if points else UI.TEXT, 17)
+	var limit := (book.talents.capacity() - book.talents.START) * book.talents.PER_POINT
+	training.value = book.talents.PER_POINT if book.talents.work >= limit else book.talents.work % book.talents.PER_POINT
+	points_value.text = "%d pkt" % points
+	points_value.add_theme_color_override("font_color", UI.GOLD if points else UI.TEXT)
+	talent_button.tooltip_text = "Rozwój biura   [T]   •   Wolne punkty %d" % points
+	if book.talents.work < limit:
+		talent_button.tooltip_text += "\nDo następnego punktu   %d s pracy zespołu" % (book.talents.PER_POINT - training.value)
 
 
 func _point_earned() -> void:
-	if not cases.visible and not talents.visible and not finance.visible and not dialog.visible:
+	if not game.workers.visible and not cases.visible and not talents.visible and not finance.visible and not dialog.visible:
 		notify_player("Zespół zdobył punkt talentów!    Rozwój biura   [T]", UI.GOLD)
 
 
-func _toggle_cases() -> void:
+func _toggle_cases(worker: WorkerData = null) -> void:
 	if controls.visible or dialog.visible or book.blocked() or game.furniture_menu.visible:
 		return
 	talents.hide()
@@ -438,7 +465,11 @@ func _toggle_cases() -> void:
 	notice.hide()
 	cases_button.release_focus()
 	game.sfx.play(&"open")
-	cases.open()
+	if worker == null and game.workers.visible:
+		worker = game.workers.current_employee()
+	elif worker == null and is_instance_valid(game.desk_overlay.selected):
+		worker = game.desk_overlay.selected.assigned_worker
+	cases.open(worker)
 
 
 func _toggle_talents() -> void:
@@ -504,6 +535,6 @@ func notify_player(message: String, color := UI.MINT) -> void:
 
 
 func _day_report(number: int, net: int, payroll: int) -> void:
-	if not cases.visible and not talents.visible and not finance.visible and not dialog.visible and (net != 0 or payroll > 0):
+	if not game.workers.visible and not cases.visible and not talents.visible and not finance.visible and not dialog.visible and (net != 0 or payroll > 0):
 		notify_player("Dzień %d    /    Bilans %s    •    Pensje %s" % [
 			number, Finance.dollars(net, true), Finance.dollars(payroll)], Finance.tint(net))

@@ -1,5 +1,6 @@
 extends Control
 
+signal task_requested(worker: WorkerData)
 signal break_requested(worker: WorkerData)
 signal auto_breaks_toggled(worker: WorkerData, enabled: bool)
 signal assignment_requested(worker: WorkerData)
@@ -21,7 +22,8 @@ var cover := FolderCover.new()
 var auto_button: Button
 var trait_badge: Label
 var ability: Label
-var contract: Label
+var contract: Button
+var hiring_for := -1
 @onready var portrait: TextureRect = $Portrait
 @onready var name_worker: Label = $Name
 @onready var needs: Label = $Needs
@@ -91,12 +93,11 @@ func _ready() -> void:
 	ability.mouse_filter = MOUSE_FILTER_PASS
 	ability.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	ability.add_theme_stylebox_override("normal", UI.box(UI.PAPER, GRAY, 4))
-	contract = UI.label(self, "", 16, UI.INK)
+	contract = UI.action(self, "", 420, 34)
 	contract.position = Vector2(36, 12)
-	contract.size = Vector2(422, 34)
-	contract.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	contract.mouse_filter = MOUSE_FILTER_PASS
-	contract.add_theme_stylebox_override("normal", UI.box(UI.PAPER, GRAY, 4))
+	contract.pressed.connect(func():
+		if not is_candidate and worker_data:
+			task_requested.emit(worker_data))
 	add_child(cover)
 	visibility_changed.connect(_on_card_visibility_changed)
 	WorkerManager.worker_stats_changed.connect(_update_employee_stats)
@@ -124,6 +125,10 @@ func _style_meter(bar: ProgressBar, texture: Texture2D) -> void:
 func setup(worker: WorkerData, candidate: bool) -> void:
 	worker_data = worker
 	is_candidate = candidate
+	contract.disabled = candidate
+	UI.button(contract, UI.PANEL, UI.TEXT, 16)
+	contract.add_theme_stylebox_override("disabled", UI.box(UI.PAPER, GRAY, 4))
+	contract.add_theme_color_override("font_disabled_color", UI.INK)
 	queue_redraw()
 	$File.text = ("KANDYDAT" if candidate else "PRACOWNIK") + "  /  %03d" % worker.employee_id
 	name_worker.text = worker.employee_name
@@ -199,8 +204,8 @@ func _update_stats() -> void:
 	needs.add_theme_color_override("font_color", Color("9b402c") if w.is_tired() else UI.INK)
 	var job: ScamDefinition = ScamManager.economy.cases.get(w.scam_id)
 	var task := job.display_name if job else "Zwykła obsługa"
-	contract.text = "$%d / dzień   •   %s  [C]" % [w.salary, task]
-	contract.tooltip_text = "Wybierz zadanie w panelu Scamy [C]."
+	contract.text = "$%d / dzień  •  %s   [C] →" % [w.salary, task]
+	contract.tooltip_text = "Kliknij, aby wybrać zadanie dla tej osoby."
 	if job:
 		contract.tooltip_text += "\n%.1f s   •   Premia $%d" % [job.duration_seconds / w.work_speed(), job.completion_bonus]
 	needs.tooltip_text = "%s\nZarobiono $%d   •   Ukończone %d   •   Wpadki %d" % [
@@ -217,7 +222,7 @@ func _update_actions() -> void:
 	hire_text.text = "Po awansie  " + growth
 	if hire_button.disabled:
 		hire_text.text += "\nBrak etatów. Postaw biurko."
-	hire_button.text = "Podpisz i zatrudnij"
+	hire_button.text = "Zatrudnij do biurka %02d" % hiring_for if hiring_for > 0 else "Podpisz i zatrudnij"
 	var xp: int = ScamManager.economy.office.hire_reward()
 	contract.text = "Pensja  $%d / dzień" % worker_data.salary
 	if xp > 0:

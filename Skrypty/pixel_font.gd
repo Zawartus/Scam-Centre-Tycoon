@@ -1,3 +1,4 @@
+@tool
 extends RefCounted
 
 # Litery 5 x 7, wiersz po wierszu od góry. Bit 1 oznacza pełny piksel.
