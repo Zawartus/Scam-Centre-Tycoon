@@ -8,6 +8,13 @@ const Economy = preload("res://Skrypty/economy.gd")
 const Gear = preload("res://Skrypty/station_gear.gd")
 var stats := Control.new()
 var shop := Control.new()
+var conditions := Control.new()
+var conditions_tab: Button
+var score: Label
+var bonus: Label
+var factors: Array[Dictionary] = []
+var clean_button: Button
+var refresh_left := 0.0
 var stats_tab: Button
 var shop_tab: Button
 var levels: Label
@@ -51,18 +58,22 @@ func setup(scene) -> void:
 	var close := UI.action(card, "×", 32, 30)
 	close.position = Vector2(296, 13)
 	close.pressed.connect(clear)
-	stats_tab = UI.action(card, "Statystyki", 151, 34)
+	stats_tab = UI.action(card, "Statystyki", 99, 34)
 	stats_tab.position = Vector2(18, 53)
 	stats_tab.pressed.connect(_switch.bind(false))
-	shop_tab = UI.action(card, "Ulepszenia", 151, 34)
-	shop_tab.position = Vector2(177, 53)
+	shop_tab = UI.action(card, "Ulepszenia", 105, 34)
+	shop_tab.position = Vector2(223, 53)
 	shop_tab.pressed.connect(_switch.bind(true))
-	for page in [stats, shop]:
+	conditions_tab = UI.action(card, "Warunki", 94, 34)
+	conditions_tab.position = Vector2(123, 53)
+	conditions_tab.pressed.connect(_switch.bind(false, true))
+	for page in [stats, shop, conditions]:
 		card.add_child(page)
 		page.position = Vector2(0, 49)
 		page.size = Vector2(346, 495)
 		page.mouse_filter = MOUSE_FILTER_IGNORE
 	_build_shop()
+	_build_conditions()
 	empty_icon = UI.icon("desk", UI.MINT, 5)
 	stats.add_child(face)
 	face.texture_filter = TEXTURE_FILTER_NEAREST
@@ -177,7 +188,7 @@ func _refresh_card() -> void:
 		countdown.text = ""
 		for label in values:
 			label.text = ""
-		var hire := WorkerManager.employees.is_empty()
+		var hire: bool = WorkerManager.employees.is_empty()
 		details.text = "Zatrudnij pracownika w zakładce Zespół." if hire else "W trybie Budowa kliknij biurko prawym przyciskiem, aby przypisać pracownika."
 		action.text = "Otwórz rekrutację" if hire else "Przejdź do budowy"
 		return
@@ -202,17 +213,23 @@ func _refresh_card() -> void:
 	else:
 		countdown.text = "Przychód  $%.2f/s" % book.base_rate(worker)
 	values[0].text = "Energia  %d/100     Komfort  %d/100" % [roundi(worker.energy), roundi(worker.komfort)]
-	values[1].text = "Szczęście  %d/100    Perswazja  %d/100" % [roundi(worker.hapiness), worker.sila_perswazji]
-	values[2].text = "Praca pod presją  %d/100" % worker.praca_pod_presja
-	details.text = "Ukończone rozmowy   %d\nOstatnia wypłata za rozmowę   %s\nŁączny przychód   %s" % [
-		worker.completed, Finance.dollars(worker.last_payout), Finance.dollars(worker.earned_total)]
+	values[1].text = "Morale  %d/100    Perswazja  %d/100" % [roundi(worker.hapiness), worker.sila_perswazji]
+	values[2].text = "Pod presją  %d/100" % worker.praca_pod_presja
+	if scenario:
+		values[2].text += "    •    Ryzyko wpadki  %d%%" % roundi(book.mistake_chance(worker) * 100)
+	details.text = "Udane rozmowy   %d     •     Wpadki   %d\nOstatnia wypłata za rozmowę   %s\nŁączny przychód   %s" % [
+		worker.completed, worker.mistakes, Finance.dollars(worker.last_payout), Finance.dollars(worker.earned_total)]
 	details.text += "\n" + worker.character_text()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	visible = game.office_visible()
 	if not visible or not is_instance_valid(selected):
 		clear()
+	elif card.visible and conditions.visible:
+		refresh_left -= delta
+		if refresh_left <= 0.0:
+			_refresh_conditions()
 	elif card.visible and shop.visible:
 		_refresh_shop()
 	elif card.visible:
@@ -248,15 +265,76 @@ func _draw() -> void:
 		draw_rect(Rect2(rect.position + Vector2(2, 2), Vector2((width - 4) * worker.job_seconds / scenario.duration_seconds, 5)), color)
 
 
-func _switch(show_shop: bool) -> void:
-	stats.visible = not show_shop
+func _switch(show_shop: bool, show_conditions := false) -> void:
+	stats.visible = not show_shop and not show_conditions
 	shop.visible = show_shop
-	UI.button(stats_tab, UI.TILE if show_shop else UI.MINT, UI.MUTED if show_shop else UI.DEEP)
-	UI.button(shop_tab, UI.MINT if show_shop else UI.TILE, UI.DEEP if show_shop else UI.MUTED)
+	conditions.visible = show_conditions
+	for pair in [[stats_tab, stats], [shop_tab, shop], [conditions_tab, conditions]]:
+		var active: bool = pair[1].visible
+		UI.button(pair[0], UI.MINT if active else UI.TILE, UI.DEEP if active else UI.MUTED, 13)
 	if show_shop:
 		_refresh_shop()
+	elif show_conditions:
+		_refresh_conditions()
 	else:
 		_refresh_card()
+
+
+func _build_conditions() -> void:
+	score = UI.label(conditions, "", 18, UI.MINT, true)
+	score.position = Vector2(18, 54)
+	bonus = UI.label(conditions, "", 13, UI.MUTED)
+	bonus.position = Vector2(18, 83)
+	var names := ["Hałas", "Brud", "Temperatura", "Tłok", "Światło"]
+	for i in names.size():
+		var tile := Panel.new()
+		conditions.add_child(tile)
+		tile.position = Vector2(18, 114 + 62 * i)
+		tile.size = Vector2(310, 56)
+		tile.add_theme_stylebox_override("panel", UI.box(UI.DEEP))
+		var caption := UI.label(tile, names[i], 14, UI.TEXT, true)
+		caption.position = Vector2(12, 5)
+		var loss := UI.label(tile, "", 14, UI.MINT, true)
+		loss.position = Vector2(243, 4)
+		loss.size = Vector2(55, 22)
+		loss.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var hint := UI.label(tile, "", 12, UI.MUTED)
+		hint.position = Vector2(12, 29)
+		factors.append({"loss": loss, "hint": hint})
+	clean_button = UI.action(conditions, "", 310, 38)
+	clean_button.position = Vector2(18, 437)
+	UI.button(clean_button, UI.MINT, UI.DEEP)
+	clean_button.pressed.connect(_clean_desk)
+
+
+func _clean_desk() -> void:
+	if is_instance_valid(selected):
+		game.conditions.clean_once(game, selected)
+		_refresh_conditions()
+
+
+func _refresh_conditions() -> void:
+	refresh_left = 0.25
+	var r: Dictionary = game.conditions.report(game, selected)
+	score.text = "Komfort   %d / 100" % r.total
+	score.add_theme_color_override("font_color", UI.MINT if r.total >= 70 else (UI.GOLD if r.total >= 50 else Finance.LOSS))
+	bonus.text = "Baza i premie  %d     •     Straty  %d" % [r.base, r.noise + r.dirt + r.heat + r.crowd + r.light]
+	var hints := [
+		"Sąsiedzi przy pracy  %d   •   Rozsuń biurka" % r.noisy if r.noise else "Brak pracujących osób tuż obok",
+		"%d%%   •   Sprzątaczka w zakładce Zespół" % floori(selected.dirt),
+		"%d°C   •   %s" % [r.degrees, "Klimatyzacja" if r.cooled else ("Przyda się klimatyzator" if r.heat else "Aktywne komputery  %d" % r.pcs)],
+		"Meble wokół  %d/8   •   Do 3 bez kary" % r.nearby,
+		"Światło dzienne" if r.daylight else ("W zasięgu lampy" if r.lamp else "Postaw lampę do 2 pól od biurka")
+	]
+	var losses := [r.noise, r.dirt, r.heat, r.crowd, r.light]
+	for i in factors.size():
+		var loss: Label = factors[i].loss
+		loss.text = "−%d" % losses[i] if losses[i] else "OK"
+		loss.add_theme_color_override("font_color", Finance.LOSS if losses[i] else UI.MINT)
+		factors[i].hint.text = hints[i]
+	var price: int = game.conditions.CLEAN_PRICE
+	clean_button.disabled = selected.dirt < 5.0 or book.balance < price
+	clean_button.text = "Zleć sprzątanie    $%d" % price if selected.dirt >= 5.0 else "Sprzątanie od 5% brudu"
 
 
 func _build_shop() -> void:

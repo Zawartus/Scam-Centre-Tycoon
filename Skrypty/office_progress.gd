@@ -1,7 +1,7 @@
 extends RefCounted
 
 # Kolejność liczników: stanowiska, pracownicy, dekoracje.
-const PER_LEVEL := 100
+const PER_LEVEL := 150
 const DESK := 50
 const HIRE := 35
 const DECOR := 15

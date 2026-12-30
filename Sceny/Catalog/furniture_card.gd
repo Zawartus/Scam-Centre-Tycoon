@@ -41,6 +41,10 @@ func setup(furniture: FurnitureData) -> void:
 	icon.texture = furniture.icon
 	furniture_name.text = furniture.furniture_name
 	var effect := "+%d stanowisko" % furniture.worker_slots if furniture.worker_slots else "+%d komfortu" % furniture.comfort_bonus
+	if furniture.light_range > 0:
+		effect = "Światło do %d pól" % furniture.light_range
+	elif furniture.cooling_range > 0:
+		effect = "Chłodzenie do %d pól" % furniture.cooling_range
 	price.text = "$%d    •    %s" % [furniture.price, effect]
 	tooltip_text = furniture.description
 
@@ -56,7 +60,7 @@ func show_selection(selected: bool) -> void:
 		select_button.text = "Brakuje $%d" % missing
 	else:
 		select_button.text = "Wybrano" if selected else "Wybierz"
-		var xp := ScamManager.economy.office.furniture_reward(furniture_data)
+		var xp: int = ScamManager.economy.office.furniture_reward(furniture_data)
 		if xp > 0:
 			select_button.text += "    •    +%d XP" % xp
 

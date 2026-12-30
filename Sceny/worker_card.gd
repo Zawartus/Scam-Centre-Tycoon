@@ -48,6 +48,8 @@ func _ready() -> void:
 	UI.font($Level, 13, GRAY, true)
 	UI.font(hire_text, 14, GRAY)
 	UI.font(needs, 14, UI.INK, true)
+	$H_level.text = "Morale"
+	$H_level.tooltip_text = "Wpadki obniżają morale. Przerwa pomaga je odzyskać."
 	for title in [$H_level, $Pressure_leve, $Persuasion_level]:
 		UI.font(title, 14, UI.INK, true)
 	_style_meter(h_bar, Color("dc715c"))
@@ -138,7 +140,7 @@ func _update_actions() -> void:
 	if hire_button.disabled:
 		hire_text.text += "\nBrak wolnych stanowisk. Postaw biurko."
 	hire_button.text = "Zatrudnij"
-	var xp := ScamManager.economy.office.hire_reward()
+	var xp: int = ScamManager.economy.office.hire_reward()
 	if not hire_button.disabled and xp > 0:
 		hire_button.text += "    •    +%d XP biura" % xp
 

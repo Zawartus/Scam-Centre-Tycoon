@@ -17,6 +17,8 @@ var clock := 0.0
 var distance := 0.0
 var seated := false
 var on_break := false
+var cleaner := false
+var sweeping := false
 var skin: Color
 var hair: Color
 var jacket: Color
@@ -154,6 +156,18 @@ func _draw() -> void:
 			_r(5, base - 4, 5, 4, WHITE)
 			_r(5, base - 4, 5, 1, Color("9b5840"))
 			_r(7 + sin(clock * 4), base - 9, 1, 3, Color("fffbe6aa"))
+	if cleaner:
+		_r(-5, base - 7, 10, 10, Color("267777"))
+		_r(-4, base - 7, 8, 8, Color("52d6b8"))
+		_r(-3, base - 4, 6, 2, WHITE)
+		var mop := 10 + (roundi(4 * sin(clock * 6)) if sweeping else 0)
+		_r(mop, -24, 2, 24, INK)
+		_r(mop, -23, 1, 21, Color("f6bd65"))
+		_r(mop - 5, -2, 12, 4, INK)
+		_r(mop - 4, -2, 10, 2, Color("52d6b8"))
+		for i in 5:
+			_r(mop - 4 + 2 * i, 0, 1, 2, WHITE)
+		_r(mop - 1, base, 4, 3, skin)
 	_head(base - 18 + (bob if seated else 0))
 
 

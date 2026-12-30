@@ -2,7 +2,8 @@ extends RefCounted
 
 # JSON zawiera tylko dane gry. Sceny dobieramy wyłącznie z lokalnego katalogu.
 const FILE := "user://sct_office_v1.json"
-const VERSION := 7
+const VERSION := 8
+const V7_XP_PER_LEVEL := 100
 const OfficeProgress = preload("res://Skrypty/office_progress.gd")
 const Gear = preload("res://Skrypty/station_gear.gd")
 const Economy = preload("res://Skrypty/economy.gd")
@@ -24,6 +25,7 @@ func _people(workers: Array) -> Array:
 		for key in FIELDS:
 			record[key] = worker.get(key)
 		record["scam_id"] = worker.scam_id
+		record["mistakes"] = worker.mistakes
 		result.append(record)
 	return result
 
@@ -35,6 +37,7 @@ func snapshot(game) -> Dictionary:
 		var cells: Array = game.previous_cells if moving else item.occupied_cells
 		furniture.append({
 			"type": item.furniture_data.furniture_id,
+			"dirt": item.dirt if game._is_workplace(item) else 0.0,
 			"cell": cells[0].get_index(),
 			"flip": game.previous_flip_h if moving else item.flip_h,
 			"desk": item.workplace_id if game._is_workplace(item) else -1,
@@ -43,6 +46,7 @@ func snapshot(game) -> Dictionary:
 		})
 	return {
 		"version": VERSION,
+		"cleaner": WorkerManager.cleaner_hired,
 		"economy": ScamManager.economy.snapshot(),
 		"unlocked": ScamManager.unlocked.keys(),
 		"saved_at": Time.get_datetime_string_from_system(false, true),
@@ -131,6 +135,9 @@ func _restore_person(data, hired: bool, desks: Dictionary, used_ids: Dictionary,
 	var worker := WorkerData.new()
 	for key in FIELDS:
 		worker.set(key, int(data[key]) if worker.get(key) is int else data[key])
+	if not _int_in(data.get("mistakes", 0), 0, MAX_AMOUNT):
+		return null
+	worker.mistakes = int(data.get("mistakes", 0))
 	worker.scam_id = data.get("scam_id", "")
 	worker.is_hired = hired
 	used_ids[worker.employee_id] = true
@@ -143,7 +150,7 @@ func _valid_finances(data: Dictionary) -> bool:
 	var ledger = data.get("economy")
 	if not ledger is Dictionary or not _int_in(ledger.get("balance"), -MAX_AMOUNT, MAX_AMOUNT):
 		return false
-	if not _int_in(ledger.get("heat"), 0, Economy.HEAT_LIMIT - 1) or not _int_in(ledger.get("fines"), 0, MAX_AMOUNT):
+	if not _int_in(ledger.get("heat"), 0, Economy.HEAT_LIMIT) or not _int_in(ledger.get("fines"), 0, MAX_AMOUNT):
 		return false
 	if not ledger.has("talents"):
 		ledger["talents"] = Progress.new().snapshot()
@@ -212,7 +219,13 @@ func _upgrade(data: Dictionary) -> bool:
 # Przygotuj komplet danych poza drzewem. Wadliwy zapis nie usuwa bieżącej gry.
 func _prepare(game, data: Dictionary) -> Dictionary:
 	var count: int = game.grid.get_child_count()
-	if (data.get("version") == 1 or data.get("version") == 2) and not _upgrade(data):
+	# JSON zwraca liczby jako float, a sprawdzanie wersji w tablicy rozróżnia typy.
+	if not _int_in(data.get("version"), 1, VERSION):
+		return {}
+	if not data.get("cleaner", false) is bool:
+		return {}
+	data.version = int(data.version)
+	if data.version in [1, 2] and not _upgrade(data):
 		return {}
 	if data.get("version") == 3:
 		if not data.get("furniture") is Array:
@@ -247,8 +260,8 @@ func _prepare(game, data: Dictionary) -> Dictionary:
 				if not record is Dictionary:
 					return {}
 				record["on_break"] = false
-		data.version = VERSION
-	if data.get("version") != VERSION or not _valid_finances(data):
+		data.version = 7
+	if data.get("version") not in [7, VERSION] or not _valid_finances(data):
 		return {}
 	if data.get("columns") != game.grid.columns or data.get("cells") != count:
 		return {}
@@ -276,6 +289,8 @@ func _prepare(game, data: Dictionary) -> Dictionary:
 		var max_level := Gear.MAX_LEVEL if kind.worker_slots > 0 else 1
 		if not _int_in(entry.get("desk_level"), 1, max_level) or not _int_in(entry.get("pc_level"), 1, max_level):
 			return {}
+		if not _number(entry.get("dirt", 0.0), 100.0):
+			return {}
 		var desk := int(entry.desk)
 		if kind.worker_slots > 0:
 			if desk <= 0 or desks.has(desk):
@@ -295,7 +310,7 @@ func _prepare(game, data: Dictionary) -> Dictionary:
 			if occupied.has(cell):
 				return {}
 			occupied[cell] = true
-		items.append({"kind": kind, "cells": cells, "desk": desk, "flip": entry.flip,
+		items.append({"kind": kind, "dirt": float(entry.get("dirt", 0.0)), "cells": cells, "desk": desk, "flip": entry.flip,
 			"desk_level": int(entry.desk_level), "pc_level": int(entry.pc_level)})
 	if data.employees.size() > capacity:
 		return {}
@@ -328,7 +343,7 @@ func _prepare(game, data: Dictionary) -> Dictionary:
 		# W wersji 5 kolejne scenariusze wymagały 60, 120 i 180 sekund pracy.
 		# Zachowaj dostęp oraz postęp pomiędzy progami, bez podwójnego XP.
 		var old_seconds := mini(180, int(data.economy.talents.work))
-		var old_xp := floori(old_seconds * (2.0 * OfficeProgress.PER_LEVEL / 60.0))
+		var old_xp := floori(old_seconds * (2.0 * V7_XP_PER_LEVEL / 60.0))
 		var migrated := OfficeProgress.new()
 		migrated.sync(owned)
 		migrated.carried = maxi(0, old_xp - migrated.total())
@@ -338,8 +353,17 @@ func _prepare(game, data: Dictionary) -> Dictionary:
 		return {}
 	if not _int_in(saved.get("staff"), owned.y, int(saved.desks)) or not _int_in(saved.get("decor"), owned.z, count):
 		return {}
-	if not _int_in(saved.get("carried"), 0, OfficeProgress.required(7)):
+	# Przelicz tylko zdobyte XP. Nowe zakupy dają standardową liczbę punktów.
+	var peaks := Vector3i(int(saved.desks), int(saved.staff), int(saved.decor))
+	var base := OfficeProgress.score(peaks)
+	var ratio := float(OfficeProgress.PER_LEVEL) / V7_XP_PER_LEVEL
+	var old_limit := 6 * V7_XP_PER_LEVEL
+	var max_carried := old_limit if data.version == 7 else floori((base + old_limit) * ratio) - base
+	if not _int_in(saved.get("carried"), 0, max_carried):
 		return {}
+	if data.version == 7:
+		saved.carried = floori((base + int(saved.carried)) * ratio) - base
+		data.version = VERSION
 	var progress := OfficeProgress.new()
 	progress.restore(saved)
 	for id in data.unlocked:
@@ -356,6 +380,7 @@ func load_office(game) -> Error:
 		return ERR_FILE_CORRUPT
 	game._set_views(false, false)
 	game.crew.clear()
+	game.conditions.clear()
 	game.selected_object = null
 	game.worker_menu_choices.clear()
 	game.furniture_menu.clear()
@@ -366,6 +391,7 @@ func load_office(game) -> Error:
 	for cell in game.grid.get_children():
 		cell.full = false
 
+	WorkerManager.cleaner_hired = data.get("cleaner", false)
 	WorkerManager.employees = plan.team
 	WorkerManager.candidates = plan.offers
 	WorkerManager.next_employee_id = int(data.next_employee)
@@ -378,6 +404,7 @@ func load_office(game) -> Error:
 		for cell in entry.cells:
 			cell.full = true
 		if entry.desk > 0:
+			item.dirt = entry.dirt
 			item.workplace_id = entry.desk
 			item.gear.desk_level = entry.desk_level
 			item.gear.pc_level = entry.pc_level

@@ -18,3 +18,6 @@ func select_furniture(furniture: FurnitureData) -> void:
 func _ready() -> void:
 	add_furniture(preload("res://Sceny/Catalog/Furnitures/basic_desk.tres"))
 	add_furniture(preload("res://Sceny/Catalog/Furnitures/plant_1.tres"))
+	var appliances = preload("res://Skrypty/Catalog/appliances.gd")
+	add_furniture(appliances.new().make(true))
+	add_furniture(appliances.new().make(false))

@@ -10,6 +10,20 @@ func _ready() -> void:
 	grid.visibility_changed.connect(queue_redraw)
 
 
+var preview_cell: Control
+var preview_item: Sprite2D
+
+
+func _process(_delta: float) -> void:
+	if not grid.is_visible_in_tree():
+		return
+	var game = get_parent()
+	if preview_cell != game.targetCell or preview_item != game.object:
+		preview_cell = game.targetCell
+		preview_item = game.object
+		queue_redraw()
+
+
 func _draw() -> void:
 	var tr := grid.get_global_transform()
 	var a := tr.origin
@@ -85,6 +99,13 @@ func _floor() -> void:
 	if grid.is_visible_in_tree():
 		draw_rect(Rect2(Vector2.ZERO, grid.size), Color("1b405982"))
 		var pitch: float = grid.cellWidth + float(grid.borderSize)
+		if preview_cell and is_instance_valid(preview_item):
+			var data: FurnitureData = preview_item.furniture_data
+			var radius := maxi(data.light_range, data.cooling_range)
+			if radius > 0:
+				var tint := Color("ffe08270") if data.light_range else Color("69ddff70")
+				var zone := preview_cell.get_rect().grow(radius * pitch)
+				draw_rect(zone.intersection(Rect2(Vector2.ZERO, grid.size)), tint)
 		for index in range(grid.columns+1):
 			var line := minf(index * pitch - 1.5, grid.size.x)
 			draw_line(Vector2(line,0), Vector2(line, grid.size.y),Color("fef5d6bf"),2.5)

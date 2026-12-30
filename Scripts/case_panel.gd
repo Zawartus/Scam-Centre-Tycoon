@@ -154,7 +154,7 @@ func _list() -> void:
 		30, 118, 920, 25, 14, UI.MUTED)
 	var y := 155
 	for def: ScamDefinition in book.cases.values():
-		var won := ScamManager.is_unlocked(def)
+		var won: bool = ScamManager.is_unlocked(def)
 		var locked := book.office_level() < def.required_level
 		var tint := UI.MUTED if locked else (UI.MINT if won else UI.GOLD)
 		_block(30, y, 920, 80, UI.DEEP if locked else UI.PANEL)
@@ -289,6 +289,8 @@ func _choose(index: int) -> void:
 
 
 func _reaction(choice: ScamChoice) -> void:
+	if encounter.suspicion >= current.max_suspicion:
+		return
 	_clear_actions()
 	_say(choice.client_reaction)
 	var delta := encounter.suspicion - previous
@@ -321,7 +323,7 @@ func _finish(reported: bool, payout: int, suspicion: int) -> void:
 	_client(current, 56, 149, 260)
 	_label("Klient się rozłączył" if reported else "Scam odblokowany", 357, 151, 565, 55, 27, ink, true)
 	_label("Podejrzliwość  %d / %d    •    Wypłata  $%d" % [suspicion, current.max_suspicion, payout], 357, 219, 560, 44, 19, UI.GOLD, true)
-	var summary := "Klient zgłosił rozmowę. Zainteresowanie policji wzrosło o %d pkt. Obecny poziom wynosi %d/100." % [Economy.HEAT_REPORT, book.heat]
+	var summary := "Klient zgłosił rozmowę. Zainteresowanie policji wynosi %d/100." % book.heat
 	if not reported:
 		summary = "Wypłata trafiła na konto. Przypisz do 3 osób. Każda dostanie premię $%d za ukończoną rozmowę (bazowo %d s)." % [current.completion_bonus, current.duration_seconds]
 	_label(summary, 357, 276, 535, 85, 17, UI.MUTED)
@@ -372,8 +374,8 @@ func _team() -> void:
 
 
 func _refresh_assignments() -> void:
-	var count := ScamManager.assigned_count(String(current.id))
-	var full := count >= ScamManager.MAX_ASSIGNED
+	var count: int = ScamManager.assigned_count(String(current.id))
+	var full: bool = count >= ScamManager.MAX_ASSIGNED
 	assignment_info.text = "Przypisano %d/%d    •    Bazowo %d s na rozmowę    •    Premia +$%d" % [
 		count, ScamManager.MAX_ASSIGNED, current.duration_seconds, current.completion_bonus]
 	if full:

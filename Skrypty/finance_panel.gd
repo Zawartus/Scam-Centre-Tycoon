@@ -53,7 +53,7 @@ func setup(ledger: Economy) -> void:
 	var totals := UI.row(body, 12)
 	cash = _metric(totals, "SALDO")
 	forecast = _metric(totals, "PROGNOZA ZMIANY SALDA")
-	for caption in ["Praca zespołu i właściciela", "Nagrody za rozmowy", "Sprzedaż mebli", "Meble i ulepszenia", "Pensje naliczone do tej pory", "Kary naliczone przez policję"]:
+	for caption in ["Praca zespołu i właściciela", "Nagrody za rozmowy", "Sprzedaż mebli", "Zakupy i sprzątanie", "Pensje naliczone do tej pory", "Łapówki i kary"]:
 		var line := UI.row(body)
 		UI.label(line, caption, 14, UI.MUTED)
 		UI.spacer(line)
@@ -120,9 +120,9 @@ func refresh() -> void:
 		values[i].text = dollars(value, true)
 		values[i].add_theme_color_override("font_color", UI.MUTED if value == 0 else tint(value))
 	summary.text = "Wypłata na koniec dnia: ok. %s    •    Przerwy są płatne." % dollars(book.payroll(Economy.DAY_SECONDS - book.elapsed))
-	police.text = "Policja   %d/100     •     +%d za scam zespołu     •     +%d za zgłoszenie     •     −%d co noc" % [
-		book.heat, Economy.HEAT_CALL, Economy.HEAT_REPORT, Economy.HEAT_NIGHT]
-	police.text += "\nPrzy 100 pkt płacisz $%d kary. Zainteresowanie spada do %d pkt." % [Economy.FINE, Economy.HEAT_RESET]
+	police.text = "Policja   %d/100     •     +%d–%d za wpadkę     •     +%d za zgłoszenie     •     −%d co noc" % [
+		book.heat, Economy.HEAT_MIN, Economy.HEAT_MAX, Economy.HEAT_REPORT, Economy.HEAT_NIGHT]
+	police.text += "\nPrzy 100 pkt dostaniesz mail. Łapówka $%d albo więzienie." % Economy.BRIBE
 	police.add_theme_color_override("font_color", LOSS if book.heat >= 80 else UI.MUTED)
 	for i in speeds.size():
 		var active := i == book.pace

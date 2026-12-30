@@ -4,6 +4,9 @@ extends Node
 signal employees_changed
 signal worker_stats_changed
 
+const CLEANER_PAY := 60
+var cleaner_hired := false
+
 # Dostępni kandydaci
 var candidates: Array[WorkerData] = []
 
@@ -33,6 +36,21 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	reset_team()
+
+
+func set_cleaner(hired: bool) -> void:
+	if cleaner_hired != hired:
+		cleaner_hired = hired
+		employees_changed.emit()
+
+
+func reset_team() -> void:
+	cleaner_hired = false
+	candidates.clear()
+	employees.clear()
+	next_employee_id = 1
+	workplace_capacity = 0
 	# Losujemy osoby, zachowując trzy dotychczasowe oferty i ich stawki.
 	candidates.append(_generate_candidate("Caller", 120))
 	candidates.append(_generate_candidate("Caller", 100))
@@ -119,7 +137,7 @@ func fire_worker(worker: WorkerData) -> void:
 
 
 func get_total_daily_salary() -> int:
-	var total: int = 0
+	var total: int = CLEANER_PAY if cleaner_hired else 0
 
 	for worker in employees:
 		total += worker.salary

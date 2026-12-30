@@ -5,6 +5,7 @@ const Economy = preload("res://Skrypty/economy.gd")
 const OfficeSave = preload("res://Skrypty/office_save.gd")
 const Shadow = preload("res://Skrypty/contact_shadow.gd")
 var storage := OfficeSave.new()
+var conditions := preload("res://Skrypty/office_conditions.gd").new()
 var crew := preload("res://Skrypty/Workers/office_crew.gd").new()
 var desk_overlay := preload("res://Skrypty/desk_overlay.gd").new()
 @onready var toolbar = $HUD/Toolbar
@@ -57,8 +58,10 @@ func _ready() -> void:
 	WorkerManager.employees_changed.connect(_on_employees_changed)
 	workers.break_requested.connect(_on_break_requested)
 	book.completed.connect(_on_completed)
+	book.mistake.connect(_on_mistake)
 	furniture_menu.id_pressed.connect(_on_furniture_menu_pressed)
 	toolbar.setup(self)
+	workers.setup_cleaning(self)
 	$HUD.add_child(desk_overlay)
 	$HUD.move_child(desk_overlay, 0)
 	desk_overlay.setup(self)
@@ -113,7 +116,7 @@ func _set_views(build_open: bool, workers_open: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if toolbar.cases.visible or toolbar.finance.visible or toolbar.talents.visible:
+	if book.blocked() or toolbar.cases.visible or toolbar.finance.visible or toolbar.talents.visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.ctrl_pressed:
 		if event.keycode == KEY_S:
@@ -164,7 +167,7 @@ func _on_grid_gui_input(event: InputEvent) -> void:
 
 	var starting := object == null
 	if starting:
-		var selected := CatalogManager.selected_furniture
+		var selected: FurnitureData = CatalogManager.selected_furniture
 		if selected == null or selected.furniture_scene == null:
 			return
 		if selected.price > book.balance:
@@ -380,6 +383,7 @@ func assign_employee(worker: WorkerData) -> void:
 		return
 
 	selected_object.assign_worker(worker)
+	crew.tick(self, 0.0)
 	_refresh_comfort(true)
 
 	print("Assigned: ", worker.employee_name)
@@ -392,7 +396,7 @@ func _on_break_requested(worker: WorkerData) -> void:
 	worker.on_break = not worker.on_break
 	worker.walk_left = 0.0
 	crew.tick(self, 0.0)
-	WorkerManager.worker_stats_changed.emit()
+	_refresh_comfort(true)
 
 
 func unassign_employee(workplace = selected_object) -> void:
@@ -535,6 +539,8 @@ func _on_employees_changed() -> void:
 			furniture.unassign_worker()
 
 			print("Employee removed from workplace!")
+	conditions.tick(self, 0.0)
+	_refresh_comfort()
 
 
 func get_worker_workplace(worker: WorkerData) -> Sprite2D:
@@ -555,20 +561,7 @@ func calculate_comfort(workplace) -> float:
 	if not _is_workplace(workplace):
 		return 0.0
 
-	var comfort: float = 50.0 + workplace.furniture_data.comfort_bonus + workplace.gear.comfort() + 3 * book.talents.ranks[4]
-	var person: WorkerData = workplace.assigned_worker
-	if person and person.personality == WorkerData.Personality.OPTIMISM:
-		comfort += 10.0
-	var origin := _committed_position(workplace)
-	for furniture in placed_furniture:
-		if not is_instance_valid(furniture) or furniture == workplace:
-			continue
-		var data: FurnitureData = furniture.furniture_data
-		if data == null or data.comfort_bonus == 0:
-			continue
-		if origin.distance_to(_committed_position(furniture)) <= data.comfort_radius:
-			comfort += data.comfort_bonus
-	return clampf(comfort, 0.0, 100.0)
+	return conditions.report(self, workplace).total
 
 
 # Zmiana wyposażenia wpływa na komfort od razu, bez dodatkowego upływu czasu.
@@ -585,19 +578,33 @@ func _refresh_comfort(assignment_changed := false) -> void:
 
 
 func office_visible() -> bool:
-	return can_open_build_view and can_open_emplyee_view and not (
+	return not book.blocked() and can_open_build_view and can_open_emplyee_view and not (
 		toolbar.cases.visible or toolbar.finance.visible or toolbar.talents.visible or toolbar.dialog.visible)
 
 
 func _process(delta: float) -> void:
+	if book.blocked() or toolbar.dialog.visible or furniture_menu.visible:
+		return
 	if toolbar.cases.visible and toolbar.cases.section == "encounter":
 		return
 	var recovering := book.recovery_income() > 0
 	crew.tick(self, delta)
 	book.advance(delta)
+	conditions.tick(self, delta)
 	toolbar.clock.value = book.elapsed
 	if recovering != (book.recovery_income() > 0):
 		toolbar.refresh()
+
+
+func _on_mistake(worker: WorkerData, loss: int, gain: int) -> void:
+	if book.blocked():
+		return
+	toolbar.notify_player("%s    •    Wpadka!    Morale −%d    •    Policja +%d" % [
+		worker.employee_name, loss, gain], Color("ff9389"))
+	if office_visible():
+		var desk := get_worker_workplace(worker)
+		if desk:
+			_show_earnings(desk, 0)
 
 
 func _on_completed(worker: WorkerData, amount: int) -> void:
@@ -609,10 +616,10 @@ func _on_completed(worker: WorkerData, amount: int) -> void:
 
 func _show_earnings(desk: Sprite2D, amount: int) -> void:
 	var label := Label.new()
-	label.text = "+$%d" % amount
+	label.text = "+$%d" % amount if amount > 0 else "Wpadka!"
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", 16)
-	label.add_theme_color_override("font_color", Color("91ffcf"))
+	label.add_theme_color_override("font_color", Color("91ffcf") if amount > 0 else Color("ff9389"))
 	label.add_theme_color_override("font_outline_color", Color("112237"))
 	label.add_theme_constant_override("outline_size", 5)
 	desk_overlay.add_child(label)

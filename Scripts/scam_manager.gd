@@ -20,7 +20,7 @@ func is_unlocked(def: ScamDefinition) -> bool:
 
 
 func available(def: ScamDefinition) -> bool:
-	return def.required_level <= economy.office_level() and not is_unlocked(def)
+	return not economy.blocked() and def.required_level <= economy.office_level() and not is_unlocked(def)
 
 
 func assigned_count(id: String) -> int:
@@ -32,7 +32,7 @@ func assigned_count(id: String) -> int:
 
 
 func assign(worker: WorkerData, id: String) -> bool:
-	if not WorkerManager.employees.has(worker) or not worker.is_hired:
+	if economy.blocked() or not WorkerManager.employees.has(worker) or not worker.is_hired:
 		return false
 	if worker.scam_id == id:
 		return true

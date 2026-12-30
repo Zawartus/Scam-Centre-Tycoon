@@ -60,7 +60,7 @@ text = "Krzesła"
 
 [node name="Electronics" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Categories" unique_id=203888630]
 layout_mode = 2
-text = "Elektronika"
+text = "Sprzęt"
 
 [node name="Decorations" type="Button" parent="PanelContainer/MarginContainer/VBoxContainer/Categories" unique_id=523431674]
 layout_mode = 2

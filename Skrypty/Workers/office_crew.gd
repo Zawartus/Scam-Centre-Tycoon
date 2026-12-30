@@ -27,7 +27,7 @@ func tick(game, delta: float, restoring := false) -> void:
 	var pitch: Vector2 = game.gridSize + Vector2.ONE * float(game.grid.borderSize)
 	var extent := grid.size
 	var entry := layout * Vector2(extent.x * 420.0 / 592.0, 9.0)
-	var team := WorkerManager.employees
+	var team: Array[WorkerData] = WorkerManager.employees
 	if actors.is_empty() and team.is_empty():
 		return
 	seats.clear()
@@ -55,7 +55,7 @@ func tick(game, delta: float, restoring := false) -> void:
 		else:
 			goal = layout * _rest_spot(on_break, extent, pitch)
 			on_break += 1
-		if actor.destination != goal or actor.to_desk != at_desk:
+		if restoring or actor.destination != goal or actor.to_desk != at_desk:
 			actor.plan(layout, pitch, extent, goal, at_desk, flipped, restoring)
 			person.walk_left = actor.travel_time() if at_desk else 0.0
 		actor.step(delta)

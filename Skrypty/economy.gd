@@ -1,19 +1,23 @@
 extends RefCounted
 
 signal changed
-signal fine_paid(amount: int)
-const HEAT_CALL := 4
+signal mistake(worker: WorkerData, lost_morale: int, heat_gain: int)
+const HEAT_MIN := 8
+const HEAT_MAX := 16
+const MORALE_LOSS := 15
 const HEAT_REPORT := 10
 const HEAT_NIGHT := 12
 const HEAT_LIMIT := 100
-const HEAT_RESET := 40
-const FINE := 150
+const HEAT_RESET := 20
+const BRIBE := 500
+var jailed := false
+var rng := RandomNumberGenerator.new()
 var heat := 0
 var fines := 0
 signal completed(worker: WorkerData, amount: int)
 signal day_closed(day_number: int, net: int, payroll: int)
 
-const START := 1000
+const START := 750
 const DAY_SECONDS := 60.0
 const SPEEDS := ["Spokojnie", "Normalnie", "Sprint"]
 const EFFORT := [1, 2, 4]
@@ -69,6 +73,14 @@ func base_rate(worker: WorkerData) -> float:
 	return ((10.0 + 15.0 * skill) * quality * focus * RATE[pace] * multiplier + extra) * worker.work_speed() / 5.0
 
 
+func mistake_chance(w: WorkerData) -> float:
+	var pressure := (100 - w.praca_pod_presja) * 0.001
+	var fatigue := (100.0 - w.energy) * 0.001
+	var morale := (100.0 - w.hapiness) * 0.0005
+	var rush: float = [-0.03, 0.0, 0.06][pace]
+	return clampf(0.05 + pressure + fatigue + morale + rush, 0.02, 0.36)
+
+
 func night_rest() -> int:
 	return NIGHT_REST + 4 * talents.ranks[5]
 
@@ -110,14 +122,25 @@ func _simulate(w: WorkerData, seconds: float, live: bool) -> int:
 			# Postęp w sekundach bazowych nie zmienia się przy wymianie sprzętu.
 			w.job_seconds += dt * w.work_speed()
 			if w.job_seconds >= scenario.duration_seconds - 0.000001:
-				w.last_payout = roundi(w.job_income) + scenario.completion_bonus
-				w.completed += 1
-				paid += w.last_payout
+				var payout := roundi(w.job_income) + scenario.completion_bonus
+				var risk := mistake_chance(w)
 				w.job_seconds = 0.0
 				w.job_income = 0.0
-				if live:
-					add_heat(HEAT_CALL)
-					completed.emit(w, w.last_payout)
+				if not live:
+					# Prognoza to wartość oczekiwana. Otwieranie panelu nie zużywa losowań.
+					paid += roundi(payout * (1.0 - risk))
+				elif rng.randf() < risk:
+					w.last_payout = 0
+					w.mistakes += 1
+					var before := roundi(w.hapiness)
+					w.hapiness = maxf(0.0, w.hapiness - MORALE_LOSS)
+					var gain := add_heat(rng.randi_range(HEAT_MIN, HEAT_MAX))
+					mistake.emit(w, before - roundi(w.hapiness), gain)
+				else:
+					w.last_payout = payout
+					w.completed += 1
+					paid += payout
+					completed.emit(w, payout)
 		else:
 			var whole := floori(w.job_income)
 			w.job_income -= whole
@@ -127,33 +150,40 @@ func _simulate(w: WorkerData, seconds: float, live: bool) -> int:
 	return paid
 
 
-func _fine_count(points: int) -> int:
-	if points < HEAT_LIMIT:
-		return 0
-	return 1 + floori(float(points - HEAT_LIMIT) / (HEAT_LIMIT - HEAT_RESET))
+func blocked() -> bool:
+	return heat >= HEAT_LIMIT or jailed
 
 
-func add_heat(points: int) -> void:
-	heat += points
-	var count := _fine_count(heat)
-	if count > 0:
-		var fee := count * FINE
-		heat -= count * (HEAT_LIMIT - HEAT_RESET)
-		balance -= fee
-		fines += fee
-		fine_paid.emit(fee)
+func add_heat(points: int) -> int:
+	var gain := clampi(points, 0, HEAT_LIMIT - heat)
+	heat += gain
+	return gain
+
+
+func pay_bribe() -> bool:
+	if jailed or heat < HEAT_LIMIT or balance < BRIBE:
+		return false
+	balance -= BRIBE
+	fines += BRIBE
+	heat = HEAT_RESET
+	changed.emit()
+	return true
+
+
+func refuse_bribe() -> void:
+	if heat >= HEAT_LIMIT and not jailed:
+		jailed = true
+		changed.emit()
 
 
 func projected_net() -> int:
 	var left := DAY_SECONDS - elapsed
 	var net := sales + bonuses + resale - purchases - fines + recovery_income(ceili(left)) - payroll(left)
-	var projected_heat := heat
 	for worker in WorkerManager.employees:
 		if worker.has_workplace():
 			var copy := worker.duplicate() as WorkerData
 			net += _simulate(copy, left, false)
-			projected_heat += (copy.completed - worker.completed) * HEAT_CALL
-	return net - _fine_count(projected_heat) * FINE
+	return net
 
 
 func purchase(price: int) -> bool:
@@ -194,18 +224,19 @@ func recovery_income(seconds := 1) -> int:
 func advance(delta: float) -> void:
 	var work := 0
 	var refresh := false
-	while delta > 0.0:
-		var dt := minf(delta, DAY_SECONDS - elapsed)
+	while delta > 0.0 and not blocked():
+		var dt := minf(minf(delta, 1.0), DAY_SECONDS - elapsed)
 		var was := floori(elapsed)
 		elapsed += dt
 		delta -= dt
 		var earned := recovery_income(floori(elapsed) - was)
 		for worker in WorkerManager.employees:
 			var previous := floori(worker.work_seconds)
+			var mistakes: int = worker.mistakes
 			var paid := _simulate(worker, dt, true)
 			work += floori(worker.work_seconds) - previous
 			earned += paid
-			if paid > 0 and not worker.scam_id.is_empty():
+			if worker.mistakes != mistakes or (paid > 0 and not worker.scam_id.is_empty()):
 				refresh = true
 		accrued_wages += dt * WorkerManager.get_total_daily_salary() / DAY_SECONDS
 		sales += earned
@@ -224,7 +255,8 @@ func _close_day() -> void:
 	var wages := payroll()
 	balance -= wages
 	var net := sales + bonuses + resale - purchases - fines - wages
-	heat = maxi(0, heat - HEAT_NIGHT)
+	if not blocked():
+		heat = maxi(0, heat - HEAT_NIGHT)
 	fines = 0
 	history.append(net)
 	if history.size() > 7:
@@ -252,6 +284,7 @@ func snapshot() -> Dictionary:
 
 
 func restore(data: Dictionary) -> void:
+	jailed = false
 	office.restore(data.office)
 	heat = int(data.get("heat", 0))
 	fines = int(data.get("fines", 0))

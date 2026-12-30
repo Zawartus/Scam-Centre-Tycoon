@@ -13,6 +13,7 @@ const UI = preload("res://Skrypty/ui_style.gd")
 @onready var worker_list: VBoxContainer = tabs.get_node("Pracownicy/WorkerList")
 @onready var empty_team: Label = tabs.get_node("Pracownicy/EmptyTeam")
 
+var cleaning := preload("res://Sceny/Workers/cleaning_panel.gd").new()
 var dragging := false
 var drag_offset := Vector2.ZERO
 var selection: Array[int] = [0, 0]
@@ -52,6 +53,11 @@ func _ready() -> void:
 	_center_window.call_deferred()
 
 
+func setup_cleaning(game) -> void:
+	cleaning.setup(game)
+	tabs.add_child(cleaning)
+
+
 func _center_window() -> void:
 	dragging = false
 	window_panel.reset_size()
@@ -68,9 +74,9 @@ func _on_window_visibility_changed() -> void:
 
 func _update_summary() -> void:
 	drag_handle.text = "Dział kadr      /      Zespół: %d      •      Stanowiska: %d      •      Wolne: %d" % [
-		WorkerManager.employees.size(), WorkerManager.workplace_capacity, WorkerManager.free_workers
+		WorkerManager.employees.size() + int(WorkerManager.cleaner_hired), WorkerManager.workplace_capacity, WorkerManager.free_workers
 	]
-	var empty := WorkerManager.employees.is_empty()
+	var empty: bool = WorkerManager.employees.is_empty()
 	if not empty:
 		empty_team.hide()
 	worker_list.visible = not empty

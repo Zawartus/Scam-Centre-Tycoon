@@ -26,8 +26,8 @@ func start() -> void:
 	advance()
 
 
-## Gracz wybrał opcję. Zmienia podejrzenie, ale NIE przechodzi dalej –
-## UI najpierw odgrywa animację, a potem woła advance().
+## Po zwykłej odpowiedzi UI odgrywa reakcję i wywołuje advance().
+## Maksymalne podejrzenie kończy rozmowę już w chwili wyboru.
 func choose(choice_index: int) -> void:
 	if _done or _awaiting_advance or _step_index < 0:
 		return
@@ -39,6 +39,8 @@ func choose(choice_index: int) -> void:
 	_awaiting_advance = true
 	choice_made.emit(choice)
 	suspicion_changed.emit(suspicion, definition.max_suspicion)
+	if suspicion >= definition.max_suspicion:
+		advance()
 
 
 func advance() -> void:

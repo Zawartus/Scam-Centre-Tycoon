@@ -25,8 +25,8 @@ func _ready() -> void:
 		b.custom_minimum_size = Vector2(0, 32)
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		b.pressed.connect(filter_category.bind(category))
-	_position_catalog()
 	refresh_catalog()
+	_position_catalog()
 	ScamManager.economy.changed.connect(_balance_changed)
 
 
@@ -36,8 +36,8 @@ func _balance_changed() -> void:
 
 
 func _position_catalog() -> void:
-	$PanelContainer.position = Vector2(size.x - 302, 80)
-	$PanelContainer.size = Vector2(286, size.y - 142)
+	$PanelContainer.position = Vector2(size.x - 332, 80)
+	$PanelContainer.size = Vector2(316, size.y - 142)
 
 
 func filter_category(category: String) -> void:
@@ -56,6 +56,7 @@ func refresh_catalog() -> void:
 		if selected_category != "All" and furniture.category != selected_category:
 			continue
 		var card = furniture_card_scene.instantiate()
+		card.size_flags_horizontal = SIZE_EXPAND_FILL
 		furniture_list.add_child(card)
 		card.setup(furniture)
 	refresh_selection()
@@ -64,7 +65,7 @@ func refresh_catalog() -> void:
 func refresh_selection() -> void:
 	for card in furniture_list.get_children():
 		card.show_selection(card.furniture_data == CatalogManager.selected_furniture)
-	var selected := CatalogManager.selected_furniture
+	var selected: FurnitureData = CatalogManager.selected_furniture
 	var info: Label = column.get_node("Info")
 	if not selected:
 		info.text = "Wybierz mebel, a potem pole."

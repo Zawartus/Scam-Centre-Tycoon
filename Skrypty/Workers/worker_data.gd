@@ -28,6 +28,7 @@ const SECONDS_PER_LEVEL := 60
 @export var job_seconds := 0.0
 @export var job_income := 0.0
 @export var completed := 0
+@export var mistakes := 0
 @export var earned_total := 0
 @export var last_payout := 0
 @export var on_break := false

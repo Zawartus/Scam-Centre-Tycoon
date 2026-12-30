@@ -4,6 +4,9 @@ extends Sprite2D
 @export var rect: Rect2
 var gear := preload("res://Skrypty/station_gear.gd").new()
 
+var dirt := 0.0
+var last_work := 0.0
+var running := false
 var occupied_cells: Array = []
 var furniture_data: FurnitureData
 
@@ -25,6 +28,7 @@ func set_on_place():
 
 func assign_worker(worker: WorkerData) -> void:
 	assigned_worker = worker
+	last_work = worker.work_seconds
 	worker.workplace_id = workplace_id
 	worker.station = gear
 
@@ -45,12 +49,16 @@ func _exit_tree() -> void:
 
 
 func _draw() -> void:
-	if not texture or (gear.desk_level == 1 and gear.pc_level == 1):
+	if not texture or (dirt < 20.0 and gear.desk_level == 1 and gear.pc_level == 1):
 		return
 	var origin := get_rect().position
 	if flip_h:
 		origin.x += get_rect().size.x
 	draw_set_transform(origin, 0, Vector2(-1 if flip_h else 1, 1))
+	var crumbs := [Vector2(12, 21), Vector2(45, 12), Vector2(16, 22), Vector2(41, 12), Vector2(10, 19)]
+	for i in floori(dirt / 20.0):
+		draw_rect(Rect2(crumbs[i], Vector2(3, 2)), Color("72483a"))
+		draw_rect(Rect2(crumbs[i], Vector2.ONE), Color("df9851"))
 	var mint := Color("58e4bf")
 	var gold := Color("ffcd69")
 	if gear.desk_level > 1:

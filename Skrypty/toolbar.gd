@@ -12,6 +12,7 @@ var xp_bar := ProgressBar.new()
 var wallet: Button
 var forecast: Label
 var clock: ProgressBar
+var mail := preload("res://Skrypty/police_mail.gd").new()
 var police := Button.new()
 var gauge := ProgressBar.new()
 var last_heat := -1
@@ -96,7 +97,6 @@ func setup(scene) -> void:
 	gauge.add_theme_stylebox_override("background", UI.box(UI.EDGE))
 	gauge.add_theme_stylebox_override("fill", UI.box(UI.MINT))
 	gauge.size = Vector2(141, 5)
-	book.fine_paid.connect(_on_fine)
 	UI.spacer(bottom)
 	hint = UI.label(bottom, "", 13, UI.MUTED)
 	hint.clip_text = true
@@ -140,6 +140,8 @@ func setup(scene) -> void:
 	add_child(timeout)
 	timeout.one_shot = true
 	timeout.timeout.connect(notice.hide)
+	add_child(mail)
+	mail.setup(game, book)
 	var popup: PopupMenu = scene.furniture_menu
 	popup.add_theme_stylebox_override("panel", UI.box(UI.NAVY, UI.EDGE))
 	popup.add_theme_stylebox_override("hover", UI.box(UI.TILE))
@@ -180,7 +182,7 @@ func refresh() -> void:
 	load_button.disabled = not game.storage.exists()
 	load_button.tooltip_text = "Wczytaj biuro   Ctrl+L" if not load_button.disabled else "Nie ma jeszcze zapisu"
 	status.text = "Zespół  %d    /    Wolne  %d z %d" % [
-		WorkerManager.employees.size(), WorkerManager.free_workers, WorkerManager.workplace_capacity]
+		WorkerManager.employees.size() + int(WorkerManager.cleaner_hired), WorkerManager.free_workers, WorkerManager.workplace_capacity]
 	hint.get_parent().get_node("Reset").visible = mode == 0
 	if mode == 0:
 		hint.text = "LPM Biurko    PPM Przesuń    Kółko Zoom"
@@ -218,18 +220,14 @@ func _on_office_grew(amount: int, old_level: int) -> void:
 	notify_player(message, UI.GOLD if level > old_level else UI.MINT)
 
 
-func _on_fine(amount: int) -> void:
-	notify_player("Policja    •    Kara −$%d    •    Zainteresowanie %d/100" % [amount, book.heat], Finance.LOSS)
-
-
 func _refresh_balance() -> void:
 	if last_heat != book.heat:
 		last_heat = book.heat
 		var tint := Finance.LOSS if book.heat >= 80 else (UI.GOLD if book.heat >= 50 else UI.MINT)
 		UI.button(police, UI.NAVY, tint, 13)
 		police.text = "Policja    %d / 100" % book.heat
-		police.tooltip_text = "Zainteresowanie policji\n+%d za scam zespołu, +%d za zgłoszenie, −%d co noc.\nPrzy 100 pkt kara $%d i spadek do %d pkt. Kliknij, aby otworzyć finanse." % [
-			Economy.HEAT_CALL, Economy.HEAT_REPORT, Economy.HEAT_NIGHT, Economy.FINE, Economy.HEAT_RESET]
+		police.tooltip_text = "Wpadka pracownika  +%d–%d pkt i −%d morale.\nZgłoszenie klienta  +%d pkt. Noc  −%d pkt.\nPrzy 100 pkt dostaniesz mail. Łapówka $%d albo więzienie." % [
+			Economy.HEAT_MIN, Economy.HEAT_MAX, Economy.MORALE_LOSS, Economy.HEAT_REPORT, Economy.HEAT_NIGHT, Economy.BRIBE]
 		gauge.value = book.heat
 		gauge.add_theme_stylebox_override("fill", UI.box(tint))
 	var level := book.office_level()
@@ -292,6 +290,14 @@ func _toggle_finance() -> void:
 func _input(event: InputEvent) -> void:
 	if not game or not event is InputEventKey or not event.pressed or event.echo:
 		return
+	if book.blocked():
+		if event.keycode in [KEY_TAB, KEY_LEFT, KEY_RIGHT]:
+			var target: Button = mail.decline if mail.accept.disabled or mail.accept.has_focus() else mail.accept
+			target.grab_focus()
+		elif event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] and (mail.accept.has_focus() or mail.decline.has_focus()):
+			return
+		get_viewport().set_input_as_handled()
+		return
 	if cases.visible:
 		if event.keycode in [KEY_ESCAPE, KEY_C]:
 			cases.go_back()
@@ -329,7 +335,7 @@ func _day_report(number: int, net: int, payroll: int) -> void:
 
 
 func request_save() -> void:
-	if dialog.visible:
+	if book.blocked() or dialog.visible:
 		return
 	loading = false
 	if not game.storage.exists():
@@ -342,7 +348,7 @@ func request_save() -> void:
 
 
 func request_load() -> void:
-	if dialog.visible or not game.storage.exists():
+	if book.blocked() or dialog.visible or not game.storage.exists():
 		return
 	loading = true
 	dialog.title = "Wczytywanie biura"
