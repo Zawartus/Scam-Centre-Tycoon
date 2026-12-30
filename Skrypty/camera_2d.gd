@@ -13,11 +13,12 @@ func _ready() -> void:
 func frame_office() -> void:
 	var size := get_viewport_rect().size
 	var building := not bool(game.can_open_build_view)
-	var reserved := 312.0 if building else 0.0
-	var fit := minf((size.x - reserved - 64.0) / 1192.0, (size.y - 150.0) / 790.0)
+	var reserved := 336.0 if building else 0.0
+	var fit := minf((size.x - reserved - 64.0) / 1192.0, (size.y - (158.0 if building else 87.0)) / 778.0)
+	fit *= 8.0 / float(game.get_node("Grid_Node_2D/Grid").columns)
 	var ratio := maxf(0.12, fit * (1.0 if building else zoom_factor))
 	zoom = Vector2.ONE * ratio
-	position = Vector2(3.0 + reserved / (2 * ratio), -83.0)
+	position = Vector2(3.0 + reserved / (2 * ratio), -83.0 if building else -41.0)
 	if not building:
 		position += pan
 	force_update_scroll()
@@ -30,7 +31,7 @@ func reset_view() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not game.can_open_emplyee_view or not game.can_open_build_view:
+	if game.console.visible or not game.can_open_emplyee_view or not game.can_open_build_view:
 		return
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 		pan = (pan - event.relative / zoom).clamp(Vector2(-600,-420), Vector2(600,420))

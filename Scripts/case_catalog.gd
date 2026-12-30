@@ -63,6 +63,7 @@ static func build() -> Dictionary:
 			["Że został nową latarnią.", 55, "Już gryzie barierkę!"],
 			["Niech wróci rano.", 30, "Rano jest księgowym."]]
 	])
+	preload("res://Scripts/long_calls.gd").build(cases)
 	return cases
 
 

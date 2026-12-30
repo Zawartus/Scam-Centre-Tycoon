@@ -2,6 +2,7 @@ extends RefCounted
 
 # Kolejność liczników: stanowiska, pracownicy, dekoracje.
 const PER_LEVEL := 150
+const LIMIT := 25
 const DESK := 50
 const HIRE := 35
 const DECOR := 15
@@ -16,7 +17,14 @@ static func score(counts: Vector3i) -> int:
 
 
 static func required(level: int) -> int:
-	return (level - 1) * PER_LEVEL
+	var result := 0
+	for n in range(1, clampi(level, 1, LIMIT)):
+		result += cost(n)
+	return result
+
+
+static func cost(n: int) -> int:
+	return mini(1000, PER_LEVEL + maxi(0, n - 2) * 40)
 
 
 func total() -> int:
@@ -24,7 +32,17 @@ func total() -> int:
 
 
 func level() -> int:
-	return 1 + floori(float(total()) / PER_LEVEL)
+	var n := 1
+	var left := total()
+	while n < LIMIT and left >= cost(n):
+		left -= cost(n)
+		n += 1
+	return n
+
+
+func fraction() -> int:
+	var n := level()
+	return cost(n) if n == LIMIT else total() - required(n)
 
 
 func sync(counts: Vector3i) -> int:

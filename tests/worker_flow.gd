@@ -129,9 +129,11 @@ func _check_office_progress() -> void:
 	_check(book.office.total() == 200 and book.office_level() == 2, "Dwa komplety wyposażenia i pracowników dają poziom 2")
 	_check(not root.get_node("ScamManager").available(book.cases.monday), "Druga rozmowa wymaga 300 XP")
 	var progress = book.OfficeProgress.new()
-	for sets: int in [3, 6, 9]:
-		progress.sync(Vector3i(sets, sets, sets))
-		_check(progress.level() == 1 + roundi(2.0 * sets / 3.0), "Próg rozmowy przy %d XP" % (100 * sets))
+	for level in [3, 5, 7, 14, 25]:
+		progress.carried = progress.required(level) - 1
+		_check(progress.level() == level - 1, "Przed progiem %d" % level)
+		progress.carried += 1
+		_check(progress.level() == level, "Poziom %d" % level)
 
 	# Przed zmianą balansu te same dwa komplety dawały już dostęp do drugiej rozmowy.
 	var old: Dictionary = JSON.parse_string(JSON.stringify(game.storage.snapshot(game)))

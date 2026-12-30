@@ -32,7 +32,7 @@ func setup(scene) -> void:
 	face.position = Vector2(80, 24)
 	face.size = Vector2(120, 120)
 	var title := _label(person.employee_name, 0, 157, 21, UI.TEXT, true)
-	var pay := _label("Sprzątaczka    •    $%d / dzień" % WorkerManager.CLEANER_PAY, 0, 199, 15, UI.GOLD)
+	var pay := _label(tr("Sprzątaczka    •    %d zł / dzień") % WorkerManager.CLEANER_PAY, 0, 199, 15, UI.GOLD)
 	var slot := _label("Nie zajmuje biurka", 0, 230, 14, UI.MUTED)
 	for line in [title, pay, slot]:
 		line.size.x = 280
@@ -44,10 +44,10 @@ func setup(scene) -> void:
 	status = _label("", 312, 63, 17, UI.MINT, true)
 	summary = _label("", 312, 100, 15, UI.MUTED)
 	_label("01     Kiedy zaczyna sprzątanie?", 312, 161, 15, UI.GOLD, true)
-	_label("Od %d%% brudu. Irena wybiera najbrudniejsze biurko i czyści je do zera." % int(Conditions.CLEAN_AT), 312, 192, 15, UI.TEXT)
+	_label(tr("Od %d%% brudu. Irena wybiera najbrudniejsze biurko i czyści je do zera.") % int(Conditions.CLEAN_AT), 312, 192, 15, UI.TEXT)
 	_label("02     Jak brud wpływa na komfort?", 312, 243, 15, UI.GOLD, true)
 	_label("Każde 5% brudu zabiera 1 punkt komfortu. Praca trwa podczas sprzątania.", 312, 274, 15, UI.TEXT)
-	_label("Jednorazowo za $%d    •    Kliknij biurko i wybierz Warunki." % Conditions.CLEAN_PRICE, 312, 327, 14, UI.MUTED)
+	_label(tr("Jednorazowo za %d zł    •    Kliknij biurko i wybierz Warunki.") % Conditions.CLEAN_PRICE, 312, 327, 14, UI.MUTED)
 	visibility_changed.connect(_refresh)
 	_refresh()
 
@@ -77,7 +77,7 @@ func _refresh() -> void:
 		status.text = "Sprzątaczka do wynajęcia"
 	elif is_instance_valid(service.target):
 		var action := "Sprząta" if service.cleaner.sweeping else "W drodze"
-		status.text = "%s    •    Biurko %02d" % [action, service.target.workplace_id]
+		status.text = tr("%s    •    Biurko %02d") % [action, service.target.workplace_id]
 	else:
 		status.text = "Na dyżurze    •    Czeka na zadanie"
 	var count := 0
@@ -87,4 +87,4 @@ func _refresh() -> void:
 			worst = maxf(worst, desk.dirt)
 			if desk.dirt >= Conditions.CLEAN_AT:
 				count += 1
-	summary.text = "Biurka od %d%% brudu    %d      /      Najwięcej brudu    %d%%" % [int(Conditions.CLEAN_AT), count, floori(worst)]
+	summary.text = tr("Biurka od %d%% brudu    %d      /      Najwięcej brudu    %d%%") % [int(Conditions.CLEAN_AT), count, floori(worst)]

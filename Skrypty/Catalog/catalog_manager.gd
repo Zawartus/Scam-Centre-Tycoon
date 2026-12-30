@@ -21,3 +21,11 @@ func _ready() -> void:
 	var appliances = preload("res://Skrypty/Catalog/appliances.gd")
 	add_furniture(appliances.new().make(true))
 	add_furniture(appliances.new().make(false))
+	furniture_list.append_array(preload("res://Skrypty/Catalog/interiors.gd").new().build())
+
+
+func find_item(id: int) -> FurnitureData:
+	for item in furniture_list:
+		if item.furniture_id == id:
+			return item
+	return null

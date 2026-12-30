@@ -109,7 +109,7 @@ func _run() -> void:
 	for i in 100:
 		game._process(0.1)
 	_check(desk.dirt < 5.0 and desk.assigned_worker.work_seconds >= 29.99, "Sprzątanie bez przerywania pracy")
-	_check(is_equal_approx(book.accrued_wages - accrued, (wages + 60) / 6.0), "Proporcjonalna pensja")
+	_check(is_equal_approx(book.accrued_wages - accrued, (wages + 60) * 10.0 / book.DAY_SECONDS), "Proporcjonalna pensja")
 	var file := "user://comfort_flow_%d_%d.json" % [OS.get_process_id(), Time.get_ticks_usec()]
 	game.storage.path = file
 	desk.dirt = 57.5

@@ -4,7 +4,10 @@ const Economy = preload("res://Skrypty/economy.gd")
 @onready var book: Economy = ScamManager.economy
 const OfficeSave = preload("res://Skrypty/office_save.gd")
 const Shadow = preload("res://Skrypty/contact_shadow.gd")
+@export var start_menu := false
+var console := preload("res://Skrypty/game_console.gd").new()
 var storage := OfficeSave.new()
+var life := preload("res://Skrypty/office_life.gd").new()
 var conditions := preload("res://Skrypty/office_conditions.gd").new()
 var crew := preload("res://Skrypty/Workers/office_crew.gd").new()
 var desk_overlay := preload("res://Skrypty/desk_overlay.gd").new()
@@ -62,9 +65,12 @@ func _ready() -> void:
 	furniture_menu.id_pressed.connect(_on_furniture_menu_pressed)
 	toolbar.setup(self)
 	workers.setup_cleaning(self)
+	life.rebuild(self)
 	$HUD.add_child(desk_overlay)
 	$HUD.move_child(desk_overlay, 0)
 	desk_overlay.setup(self)
+	$HUD.add_child(console)
+	console.setup(self)
 	book.talents.ranks_changed.connect(_refresh_comfort.bind(true))
 	workers.close_requested.connect(_set_views.bind(false, false))
 	catalog.close_requested.connect(_set_views.bind(false, false))
@@ -116,7 +122,7 @@ func _set_views(build_open: bool, workers_open: bool) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if book.blocked() or toolbar.cases.visible or toolbar.finance.visible or toolbar.talents.visible:
+	if console.visible or toolbar.company_panel.visible or book.blocked() or toolbar.cases.visible or toolbar.finance.visible or toolbar.talents.visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.ctrl_pressed:
 		if event.keycode == KEY_S:
@@ -135,7 +141,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("V_Key"):
 		_set_views(false, can_open_emplyee_view)
 	elif event.is_action_pressed("ESC_Key"):
-		_set_views(false, false)
+		if office_visible():
+			console.open("pause")
+		else:
+			_set_views(false, false)
 	elif event.is_action_pressed("R_Key") and object and not can_open_build_view:
 		object.flip_h = not object.flip_h
 
@@ -170,8 +179,11 @@ func _on_grid_gui_input(event: InputEvent) -> void:
 		var selected: FurnitureData = CatalogManager.selected_furniture
 		if selected == null or selected.furniture_scene == null:
 			return
-		if selected.price > book.balance:
-			toolbar.notify_player("Do zakupu brakuje $%d" % (selected.price - book.balance), Color("ff9389"))
+		if selected.lock_text(book.company):
+			toolbar.notify_player(selected.lock_text(book.company))
+			return
+		if selected.cost(book.company) > book.balance:
+			toolbar.notify_player(tr("Do zakupu brakuje %d zł") % (selected.price - book.balance), Color("ff9389"))
 			return
 		object = create_furniture(selected)
 		object.modulate.a = 0.7
@@ -269,13 +281,16 @@ func _check_and_highlight_cells(cells: Array) -> bool:
 	for cell in cells:
 		if cell.full:
 			valid = false
+	if valid and object.furniture_data.use == "wall":
+		valid = life.can_partition(self, cells[0].get_index())
 	for cell in cells:
 		cell.change_color(Color.GREEN if valid else Color.RED)
 	return valid
 
 
 func _place_placement(cells: Array) -> void:
-	if not moving_furniture and not book.purchase(object.furniture_data.price):
+	var data: FurnitureData = object.furniture_data
+	if not moving_furniture and (data.lock_text(book.company) or not book.purchase(data.cost(book.company))):
 		cancel_placement()
 		toolbar.refresh()
 		toolbar.notify_player("Za mało gotówki na ten zakup.", Color("ff9389"))
@@ -293,6 +308,11 @@ func _place_placement(cells: Array) -> void:
 		if _is_workplace(object):
 			object.workplace_id = next_workplace_id
 			next_workplace_id += 1
+		if data.stored(book.company):
+			var key := str(data.furniture_id)
+			book.company.warehouse[key] = data.stored(book.company) - 1
+			if not data.stored(book.company):
+				book.company.warehouse.erase(key)
 		placed_furniture.append(object)
 		_sync_workplace_capacity()
 
@@ -303,6 +323,11 @@ func _place_placement(cells: Array) -> void:
 	isValid = false
 	targetCell = null
 	objectCells = []
+	life.rebuild(self)
+	if catalog.selected_category == "Stock":
+		catalog.refresh_catalog()
+	else:
+		catalog.refresh_selection()
 	_refresh_comfort()
 	toolbar.refresh()
 
@@ -368,6 +393,7 @@ func upgrade_station(desk, pc: bool) -> bool:
 	else:
 		desk.gear.desk_level += 1
 	desk.queue_redraw()
+	life.rebuild(self)
 	_refresh_comfort(true)
 	return true
 
@@ -420,6 +446,8 @@ func _on_furniture_menu_pressed(id: int) -> void:
 			remove_furniture(selected_object)
 		3:
 			unassign_employee()
+		4:
+			remove_furniture(selected_object, true)
 		_:
 			if worker_menu_choices.has(id):
 				assign_employee(worker_menu_choices[id])
@@ -461,7 +489,7 @@ func _can_remove_furniture(furniture) -> bool:
 	return WorkerManager.free_workers >= furniture.furniture_data.worker_slots
 
 
-func remove_furniture(furniture) -> void:
+func remove_furniture(furniture, store_item := false) -> void:
 	if not _can_remove_furniture(furniture):
 		return
 
@@ -469,7 +497,16 @@ func remove_furniture(furniture) -> void:
 		cell.full = false
 
 	placed_furniture.erase(furniture)
-	book.sell(station_value(furniture))
+	if store_item:
+		var data: FurnitureData = furniture.furniture_data
+		book.company.warehouse[str(data.furniture_id)] = data.stored(book.company) + 1
+	else:
+		book.sell(station_value(furniture))
+	life.rebuild(self)
+	if catalog.selected_category == "Stock":
+		catalog.refresh_catalog()
+	else:
+		catalog.refresh_selection()
 	_sync_workplace_capacity()
 	_refresh_comfort()
 	furniture.queue_free()
@@ -487,16 +524,18 @@ func refresh_furniture_menu() -> void:
 	furniture_menu.add_item("Przenieś", 0)
 	furniture_menu.add_item("Odbij", 1)
 	var refund := book.sell_price(station_value(selected_object))
-	furniture_menu.add_item("Sprzedaj  +$%d" % refund, 2)
+	furniture_menu.add_item(tr("Sprzedaj  +%d zł") % refund, 2)
 
 	furniture_menu.set_item_disabled(
 		furniture_menu.get_item_index(2), not _can_remove_furniture(selected_object)
 	)
 
 	if not _is_workplace(selected_object):
+		if book.company.has("storage") and selected_object.furniture_data.use != "storage":
+			furniture_menu.add_item("Schowaj w magazynie", 4)
 		return
 
-	var desk_name := "Biurko %d" % selected_object.workplace_id
+	var desk_name := tr("Biurko %d") % selected_object.workplace_id
 	if selected_object.has_worker():
 		furniture_menu.add_separator(desk_name)
 		furniture_menu.add_item(
@@ -578,12 +617,12 @@ func _refresh_comfort(assignment_changed := false) -> void:
 
 
 func office_visible() -> bool:
-	return not book.blocked() and can_open_build_view and can_open_emplyee_view and not (
+	return not console.visible and not toolbar.company_panel.visible and not book.blocked() and can_open_build_view and can_open_emplyee_view and not (
 		toolbar.cases.visible or toolbar.finance.visible or toolbar.talents.visible or toolbar.dialog.visible)
 
 
 func _process(delta: float) -> void:
-	if book.blocked() or toolbar.dialog.visible or furniture_menu.visible:
+	if console.visible or toolbar.company_panel.visible or book.blocked() or toolbar.dialog.visible or furniture_menu.visible:
 		return
 	if toolbar.cases.visible and toolbar.cases.section == "encounter":
 		return
@@ -591,7 +630,7 @@ func _process(delta: float) -> void:
 	crew.tick(self, delta)
 	book.advance(delta)
 	conditions.tick(self, delta)
-	toolbar.clock.value = book.elapsed
+	life.tick(self, delta)
 	if recovering != (book.recovery_income() > 0):
 		toolbar.refresh()
 
@@ -599,7 +638,7 @@ func _process(delta: float) -> void:
 func _on_mistake(worker: WorkerData, loss: int, gain: int) -> void:
 	if book.blocked():
 		return
-	toolbar.notify_player("%s    •    Wpadka!    Morale −%d    •    Policja +%d" % [
+	toolbar.notify_player(tr("%s    •    Wpadka!    Morale −%d    •    Policja +%d") % [
 		worker.employee_name, loss, gain], Color("ff9389"))
 	if office_visible():
 		var desk := get_worker_workplace(worker)
@@ -616,7 +655,7 @@ func _on_completed(worker: WorkerData, amount: int) -> void:
 
 func _show_earnings(desk: Sprite2D, amount: int) -> void:
 	var label := Label.new()
-	label.text = "+$%d" % amount if amount > 0 else "Wpadka!"
+	label.text = "+%d zł" % amount if amount > 0 else "Wpadka!"
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", 16)
 	label.add_theme_color_override("font_color", Color("91ffcf") if amount > 0 else Color("ff9389"))

@@ -73,7 +73,7 @@ func _on_window_visibility_changed() -> void:
 
 
 func _update_summary() -> void:
-	drag_handle.text = "Dział kadr      /      Zespół: %d      •      Stanowiska: %d      •      Wolne: %d" % [
+	drag_handle.text = tr("Dział kadr      /      Zespół: %d      •      Stanowiska: %d      •      Wolne: %d") % [
 		WorkerManager.employees.size() + int(WorkerManager.cleaner_hired), WorkerManager.workplace_capacity, WorkerManager.free_workers
 	]
 	var empty: bool = WorkerManager.employees.is_empty()
@@ -124,7 +124,7 @@ func _fill(list: VBoxContainer, people: Array[WorkerData], page: int) -> void:
 		entry.clip_text = true
 		entry.pressed.connect(_select.bind(list, page, i))
 		var role := "Obsługa klienta" if worker.job == "Caller" else worker.job
-		entry.text = worker.employee_name + "\n" + role
+		entry.text = worker.employee_name + "\n" + tr(role)
 	_select(list, page, mini(selection[page], people.size()-1))
 
 

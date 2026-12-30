@@ -62,18 +62,18 @@ func _draw() -> void:
 	var mint := Color("58e4bf")
 	var gold := Color("ffcd69")
 	if gear.desk_level > 1:
-		var trim := gold if gear.desk_level == 3 else mint
-		var shade := Color("a96732") if gear.desk_level == 3 else Color("286660")
+		var trim := gold if gear.desk_level >= 3 else mint
+		var shade := Color("a96732") if gear.desk_level >= 3 else Color("286660")
 		for i in 11:
 			draw_rect(Rect2(1 + i * 2, 19 + i, 2, 2), shade)
 			draw_rect(Rect2(1 + i * 2, 19 + i, 2, 1), trim)
 		for i in 17:
 			draw_rect(Rect2(23 + i * 2, 29 - i, 2, 1), trim)
-		if gear.desk_level == 3:
+		if gear.desk_level >= 3:
 			for foot in [Vector2(2, 34), Vector2(20, 43), Vector2(52, 26)]:
 				draw_rect(Rect2(foot, Vector2(4, 2)), gold)
 	if gear.pc_level > 1:
-		var light := gold if gear.pc_level == 3 else mint
+		var light := gold if gear.pc_level >= 3 else mint
 		for i in 5:
 			draw_rect(Rect2(26 + i * 2, 12 - i, 2, 4), Color("1b3043"))
 			draw_rect(Rect2(26 + i * 2, 12 - i, 2, 1), light)

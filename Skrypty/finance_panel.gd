@@ -22,7 +22,7 @@ static func dollars(value: int, signed := false) -> String:
 		digits = digits.insert(pos, " ")
 		pos -= 3
 	var prefix := "−" if value < 0 else ("+" if signed and value > 0 else "")
-	return prefix + "$" + digits
+	return prefix + digits + " zł"
 
 
 static func tint(value: int) -> Color:
@@ -108,7 +108,7 @@ func _metric(parent: Control, caption: String) -> Label:
 func refresh() -> void:
 	if not visible or not book:
 		return
-	heading.text = "Dzień %d    /    Wypłata za %d s" % [book.day, ceili(Economy.DAY_SECONDS - book.elapsed)]
+	heading.text = tr("Dzień %d    /    Wypłata za %d s") % [book.day, ceili(Economy.DAY_SECONDS - book.elapsed)]
 	var net := book.projected_net()
 	cash.text = dollars(book.balance)
 	cash.add_theme_color_override("font_color", tint(book.balance))
@@ -119,16 +119,16 @@ func refresh() -> void:
 		var value: int = amounts[i]
 		values[i].text = dollars(value, true)
 		values[i].add_theme_color_override("font_color", UI.MUTED if value == 0 else tint(value))
-	summary.text = "Wypłata na koniec dnia: ok. %s    •    Przerwy są płatne." % dollars(book.payroll(Economy.DAY_SECONDS - book.elapsed))
-	police.text = "Policja   %d/100     •     +%d–%d za wpadkę     •     +%d za zgłoszenie     •     −%d co noc" % [
-		book.heat, Economy.HEAT_MIN, Economy.HEAT_MAX, Economy.HEAT_REPORT, Economy.HEAT_NIGHT]
-	police.text += "\nPrzy 100 pkt dostaniesz mail. Łapówka $%d albo więzienie." % Economy.BRIBE
+	summary.text = tr("Pensje ok. %s    •    Biuro i rata ok. %s    •    Szczegóły w Firma → Koszty") % [dollars(book.payroll(Economy.DAY_SECONDS - book.elapsed)), dollars(roundi(book.company.costs + book.company.running_cost() * (Economy.DAY_SECONDS - book.elapsed) / Economy.DAY_SECONDS) + book.company.installment())]
+	police.text = tr("Policja   %d/100     •     +%d–%d za wpadkę     •     +%d za zgłoszenie     •     +%d dziennie") % [
+		book.heat, Economy.HEAT_MIN, Economy.HEAT_MAX, Economy.HEAT_REPORT, Economy.HEAT_DAY]
+	police.text += tr("\nPrzy 100 pkt dostaniesz mail. Łapówka %d zł albo więzienie.") % book.bribe()
 	police.add_theme_color_override("font_color", LOSS if book.heat >= 80 else UI.MUTED)
 	for i in speeds.size():
 		var active := i == book.pace
 		UI.button(speeds[i], UI.MINT if active else UI.TILE, UI.DEEP if active else UI.TEXT)
 	tip.text = ["86% przychodu  ·  −1 energii", "100% przychodu  ·  −2 energii", "124% przychodu  ·  −4 energii"][book.pace]
-	tip.text += " co 5 s    /    Nocą +%d energii tylko na przerwie." % book.night_rest()
+	tip.text += tr(" co 5 s    /    Nocą +%d energii tylko na przerwie.") % book.night_rest()
 	graph.queue_redraw()
 
 
@@ -152,4 +152,4 @@ func _draw_graph() -> void:
 		var y := 44.0 - height if net >= 0 else 44.0
 		graph.draw_rect(Rect2(x + 12, y, slot - 24, height), tint(net))
 		graph.draw_string(font, Vector2(x, 13), dollars(net, true), HORIZONTAL_ALIGNMENT_CENTER, slot, 12, tint(net))
-		graph.draw_string(font, Vector2(x, 86), "Dz. %d" % (book.day - days + i), HORIZONTAL_ALIGNMENT_CENTER, slot, 12, UI.MUTED)
+		graph.draw_string(font, Vector2(x, 86), tr("Dz. %d") % (book.day - days + i), HORIZONTAL_ALIGNMENT_CENTER, slot, 12, UI.MUTED)

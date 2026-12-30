@@ -1,12 +1,12 @@
 extends Resource
 
-# Koszty przejścia z poziomu 1 na 2 i z 2 na 3.
-const DESK_COST := [150, 350]
-const PC_COST := [300, 650]
-const COMFORT := [0, 10, 20]
-const DRAIN := [1.0, 0.9, 0.8]
-const SPEED := [1.0, 1.25, 1.5]
-const MAX_LEVEL := 3
+# Koszt kolejnych ulepszeń.
+const DESK_COST := [150, 350, 1300, 3600]
+const PC_COST := [300, 650, 2000, 5000]
+const COMFORT := [0, 10, 20, 26, 32]
+const DRAIN := [1.0, 0.9, 0.8, 0.72, 0.65]
+const SPEED := [1.0, 1.25, 1.5, 1.8, 2.1]
+const MAX_LEVEL := 5
 
 @export_storage var desk_level := 1
 @export_storage var pc_level := 1

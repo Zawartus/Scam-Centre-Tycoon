@@ -40,7 +40,7 @@ func assign(worker: WorkerData, id: String) -> bool:
 		if assigned_count(id) >= MAX_ASSIGNED:
 			return false
 		var def: ScamDefinition = economy.cases.get(id)
-		if not def or not is_unlocked(def) or def.required_level > economy.office_level():
+		if not def or not def.qualifies(worker) or not is_unlocked(def) or def.required_level > economy.office_level():
 			return false
 	worker.job_seconds = 0.0
 	worker.job_income = 0.0
@@ -62,11 +62,14 @@ func start_encounter(def: ScamDefinition) -> ScamEncounter:
 func _on_encounter_finished(reported: bool, payout: int, suspicion: int, def: ScamDefinition) -> void:
 	if not available(def):
 		return
+	economy.campaign.story.record(String(def.id),payout,economy.HEAT_REPORT if reported else ceili(suspicion / 10.0))
 	if reported:
 		economy.add_heat(economy.HEAT_REPORT)
 		economy.changed.emit()
 	else:
 		unlocked[def.id] = true
 		economy.add_bonus(payout)
+		if def.required_level >= 8:
+			economy.grant_xp(def.required_level * (10 if suspicion <= 10 else 6))
 		scam_unlocked.emit(def)
 	scam_finished.emit(def, reported, payout, suspicion)

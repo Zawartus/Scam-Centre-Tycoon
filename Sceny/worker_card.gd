@@ -77,13 +77,14 @@ func _style_meter(bar: ProgressBar, color: Color) -> void:
 func setup(worker: WorkerData, candidate: bool) -> void:
 	worker_data = worker
 	is_candidate = candidate
-	$File.text = ("KANDYDAT" if candidate else "PRACOWNIK") + "    /    %03d" % worker.employee_id
+	$File.text = tr("KANDYDAT" if candidate else "PRACOWNIK") + "    /    %03d" % worker.employee_id
 	name_worker.text = worker.employee_name
 	character_label.text = worker.character_text()
-	$Age.text = "%d lat    /    %s" % [worker.age, worker.origin]
-	$Work_position.text = "Obsługa klienta" if worker.job == "Caller" else worker.job
-	$Work_position.text += "    •    $%d / dzień" % worker.salary
-	$Description.text = "„%s”" % worker.description
+	$Age.text = tr("%d • %s • Ryzyko %d%%") % [worker.age,worker.origin,worker.report_bias]
+	$Age.tooltip_text = "Gdy morale spada poniżej 40, rośnie ryzyko zgłoszenia na koniec dnia."
+	$Work_position.text = tr("Obsługa klienta" if worker.job == "Caller" else worker.job)
+	$Work_position.text += tr("    •    %d zł / dzień") % worker.salary
+	$Description.text = "„%s”" % tr(worker.description)
 	$Specialty.text = WorkerData.SPECIALTIES[worker.specialty]
 	portrait.texture = Portrait.new().make(worker)
 	needs.visible = not candidate
@@ -109,26 +110,27 @@ func _update_stats() -> void:
 	for bar in [h_bar, pressure_level, persuasion_bar]:
 		get_node(String(bar.name) + "Value").text = str(int(bar.value))
 	var progress := floori(w.work_seconds) % WorkerData.SECONDS_PER_LEVEL
-	$Level.text = "Poz. %d     %d / %d s" % [w.level(), progress, WorkerData.SECONDS_PER_LEVEL]
+	$Level.text = tr("Poz. %d     %d / %d s") % [w.level(), progress, WorkerData.SECONDS_PER_LEVEL]
 	$Experience.max_value = WorkerData.SECONDS_PER_LEVEL
 	$Experience.value = progress
 	if is_candidate:
 		return
+	$Age.text = tr("%d • %s • Ryzyko %d%%") % [w.age,w.origin,w.report_chance()]
 	var scenario: ScamDefinition = ScamManager.economy.cases.get(w.scam_id)
-	$Description.text = "%s  •  %.1f s  •  +$%d   [C]" % [scenario.display_name, scenario.duration_seconds / w.work_speed(), scenario.completion_bonus] if scenario else "Bez scamu    •    Przypisz w zakładce Scamy [C]"
+	$Description.text = "%s  •  %.1f s  •  +%d zł   [C]" % [tr(scenario.display_name), scenario.duration_seconds / w.work_speed(), scenario.completion_bonus] if scenario else "Bez scamu    •    Przypisz w zakładce Scamy [C]"
 	rest_button.text = "Zakończ przerwę" if w.on_break else "Daj przerwę"
-	var status := "Pracuje przy biurku %d" % w.workplace_id
+	var status := tr("Pracuje przy biurku %d") % w.workplace_id
 	if w.on_break:
-		status = "Na przerwie"
+		status = tr("Na przerwie")
 		if w.has_workplace():
-			status += "    •    Biurko %d zarezerwowane" % w.workplace_id
+			status += tr("    •    Biurko %d zarezerwowane") % w.workplace_id
 	elif not w.has_workplace():
-		status = "Czeka na przydział biurka"
+		status = tr("Czeka na przydział biurka")
 	elif w.walk_left > 0.0:
-		status = "W drodze do biurka %d" % w.workplace_id
+		status = tr("W drodze do biurka %d") % w.workplace_id
 	elif w.energy < 30:
-		status += "    •    Niska energia"
-	needs.text = status + "\nEnergia  %d/100     Komfort  %d/100" % [roundi(w.energy), roundi(w.komfort)]
+		status += tr("    •    Niska energia")
+	needs.text = status + tr("\nEnergia %d   Komfort %d   Głód %d   Pragnienie %d   WC %d") % [w.energy,w.komfort,w.hunger,w.thirst,w.bladder]
 
 
 func _update_actions() -> void:
@@ -136,13 +138,13 @@ func _update_actions() -> void:
 		return
 	hire_button.disabled = WorkerManager.free_workers == 0
 	var growth: String = ["+2 do pracy pod presją", "+2 do siły perswazji", "+1 do obu umiejętności"][worker_data.specialty]
-	hire_text.text = "Awans: " + growth
+	hire_text.text = tr("Awans: ") + tr(growth)
 	if hire_button.disabled:
-		hire_text.text += "\nBrak wolnych stanowisk. Postaw biurko."
-	hire_button.text = "Zatrudnij"
+		hire_text.text += tr("\nBrak wolnych stanowisk. Postaw biurko.")
+	hire_button.text = tr("Zatrudnij")
 	var xp: int = ScamManager.economy.office.hire_reward()
 	if not hire_button.disabled and xp > 0:
-		hire_button.text += "    •    +%d XP biura" % xp
+		hire_button.text += tr("    •    +%d XP biura") % xp
 
 
 func _on_hire_pressed() -> void:

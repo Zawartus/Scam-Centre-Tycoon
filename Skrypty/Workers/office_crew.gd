@@ -54,11 +54,21 @@ func tick(game, delta: float, restoring := false) -> void:
 			goal = game._committed_position(desk) + Vector2(34 if flipped else -34, -17)
 		else:
 			goal = layout * _rest_spot(on_break, extent, pitch)
+			if person.on_break:
+				goal = game.life.break_spot(game, person, goal)
 			on_break += 1
-		if restoring or actor.destination != goal or actor.to_desk != at_desk:
+		if restoring or (not actor.arrived() and actor.revision != game.life.layout_revision) or actor.destination != goal or actor.to_desk != at_desk:
 			actor.plan(layout, pitch, extent, goal, at_desk, flipped, restoring)
 			person.walk_left = actor.travel_time() if at_desk else 0.0
 		actor.step(delta)
+		person.activity = ""
+		if not person.on_break:
+			person.visit = null
+		elif actor.arrived() and is_instance_valid(person.visit):
+			person.activity = person.visit.furniture_data.use
+		actor.activity = person.activity
+		if person.on_break and actor.arrived() and person.activity == "" and person.buddy:
+			actor.activity = "talk"
 	for person in leaving:
 		var actor: Actor = actors[person]
 		if actor.destination != entry:

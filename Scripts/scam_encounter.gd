@@ -14,6 +14,8 @@ var suspicion: int = 0
 var _step_index: int = -1
 var _awaiting_advance: bool = false
 var _done: bool = false
+var branch: ScamStep
+var current_step: ScamStep
 var _rng := RandomNumberGenerator.new()
 
 
@@ -31,12 +33,13 @@ func start() -> void:
 func choose(choice_index: int) -> void:
 	if _done or _awaiting_advance or _step_index < 0:
 		return
-	var step := definition.steps[_step_index]
+	var step := current_step
 	if choice_index < 0 or choice_index >= step.choices.size():
 		return
 	var choice := step.choices[choice_index]
 	suspicion = clampi(suspicion + choice.suspicion_delta, 0, definition.max_suspicion)
 	_awaiting_advance = true
+	branch = choice.follow_up
 	choice_made.emit(choice)
 	suspicion_changed.emit(suspicion, definition.max_suspicion)
 	if suspicion >= definition.max_suspicion:
@@ -54,7 +57,9 @@ func advance() -> void:
 	if _step_index >= definition.steps.size():
 		_finish()
 		return
-	step_started.emit(definition.steps[_step_index], _step_index)
+	current_step = branch if branch else definition.steps[_step_index]
+	branch = null
+	step_started.emit(current_step, _step_index)
 
 
 func _finish() -> void:

@@ -32,6 +32,20 @@ const SECONDS_PER_LEVEL := 60
 @export var earned_total := 0
 @export var last_payout := 0
 @export var on_break := false
+@export_storage var report_bias := 10
+@export_storage var hunger := 0.0
+@export_storage var thirst := 0.0
+@export_storage var bladder := 0.0
+@export_storage var division := 0
+@export_storage var raise_at := 900
+@export_storage var upset := 0.0
+@export_storage var rapport := 0.0
+@export_storage var buddy := 0
+@export_storage var inspiration := 0.0
+@export_storage var supervised := false
+@export_storage var activity := ""
+@export_storage var boost := 1.0
+var visit: Sprite2D
 
 
 func level() -> int:
@@ -46,14 +60,20 @@ func practice(seconds: float) -> void:
 		sila_perswazji = mini(100, sila_perswazji + [0, 2, 1][specialty])
 
 
-enum Personality { DRIVE, CALM, RESILIENCE, OPTIMISM, FOCUS }
-const TRAITS := ["Zapał", "Spokój", "Wytrwałość", "Optymizm", "Skupienie"]
-const EFFECTS := ["+15% tempa, +20% zużycia energii", "−20% zużycia energii", "+50% regeneracji na przerwie", "+10 do komfortu przy biurku", "+10% tempa pracy"]
+enum Personality { DRIVE, CALM, RESILIENCE, OPTIMISM, FOCUS, LAZY }
+const TRAITS := ["Zapał", "Spokój", "Wytrwałość", "Optymizm", "Skupienie", "Leń"]
+const EFFECTS := ["+15% tempa, +20% zużycia energii", "−20% zużycia energii", "+50% regeneracji na przerwie", "+10 do komfortu przy biurku", "+10% tempa pracy", "−12% tempa, −25% zużycia energii"]
 @export var personality: int = Personality.FOCUS
 
 
 func character_text() -> String:
-	return "%s   •   %s" % [TRAITS[personality], EFFECTS[personality]]
+	return "%s   •   %s" % [tr(TRAITS[personality]), tr(EFFECTS[personality])]
+
+
+func report_chance() -> int:
+	if hapiness >= 40 or not is_hired:
+		return 0
+	return clampi(report_bias + floori((40.0 - hapiness) / 2.0), 0, 100)
 
 
 func energy_use() -> float:
@@ -62,6 +82,8 @@ func energy_use() -> float:
 		factor = 1.20
 	elif personality == Personality.CALM:
 		factor = 0.80
+	elif personality == Personality.LAZY:
+		factor = 0.75
 	return factor * (station.drain() if station else 1.0)
 
 
@@ -89,7 +111,7 @@ func speed_at(pc_speed: float) -> float:
 	var factor := 1.15 if personality == Personality.DRIVE else 1.0
 	if personality == Personality.FOCUS:
 		factor = 1.10
-	return factor * pc_speed
+	return factor * pc_speed * boost * (0.88 if personality == Personality.LAZY else 1.0)
 
 
 func seconds_left(duration: float) -> float:

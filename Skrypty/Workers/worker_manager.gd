@@ -2,10 +2,12 @@
 extends Node
 
 signal employees_changed
+signal dismissed(worker: WorkerData)
 signal worker_stats_changed
 
 const CLEANER_PAY := 60
 var cleaner_hired := false
+var prestige := 0
 
 # Dostępni kandydaci
 var candidates: Array[WorkerData] = []
@@ -47,6 +49,7 @@ func set_cleaner(hired: bool) -> void:
 
 func reset_team() -> void:
 	cleaner_hired = false
+	prestige = 0
 	candidates.clear()
 	employees.clear()
 	next_employee_id = 1
@@ -59,6 +62,7 @@ func reset_team() -> void:
 
 func _new_worker(job: String, salary: int) -> WorkerData:
 	var worker := WorkerData.new()
+	worker.report_bias = _rng.randi_range(3, 18)
 	worker.employee_id = next_employee_id
 	worker.personality = _rng.randi_range(0, WorkerData.TRAITS.size() - 1)
 	next_employee_id += 1
@@ -76,6 +80,9 @@ func _generate_candidate(job: String, salary: int) -> WorkerData:
 	worker.sila_perswazji = _rng.randi_range(40, 85)
 	worker.hapiness = _rng.randi_range(40, 65)
 
+	var bonus := floori(prestige / 5.0)
+	worker.praca_pod_presja = mini(100, worker.praca_pod_presja + bonus)
+	worker.sila_perswazji = mini(100, worker.sila_perswazji + bonus)
 	var difference := worker.praca_pod_presja - worker.sila_perswazji
 	if difference >= 10:
 		worker.specialty = 0
@@ -126,12 +133,14 @@ func hire_worker(worker: WorkerData) -> void:
 	employees_changed.emit()
 
 
-func fire_worker(worker: WorkerData) -> void:
+func fire_worker(worker: WorkerData, voluntary := false) -> void:
 	if not employees.has(worker):
 		return
 
 	employees.erase(worker)
 	worker.is_hired = false
+	if not voluntary:
+		dismissed.emit(worker)
 
 	employees_changed.emit()
 

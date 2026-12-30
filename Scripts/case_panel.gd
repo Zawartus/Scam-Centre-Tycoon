@@ -7,6 +7,7 @@ const RED := Color("ff9389")
 var animation: Control
 var elapsed := 0.0
 signal team_requested
+signal file_requested(index: int)
 
 var book: Economy
 var team_rows: Array[Dictionary] = []
@@ -14,6 +15,7 @@ var assignment_info: Label
 var board: Panel
 var page: Control
 var back: Button
+var list_page := 0
 var section := "list"
 var current: ScamDefinition
 var encounter: ScamEncounter
@@ -83,10 +85,11 @@ func _page(mode: String, title: String, accent: Color) -> void:
 
 
 func _label(text: String, x: int, y: int, w: int, h: int, px: int, ink: Color, bold := false) -> Label:
-	var item := UI.label(page, text, px, ink, bold)
+	var item := UI.label(page, "", px, ink, bold)
 	item.position = Vector2(x, y)
 	item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	item.size = Vector2(w, h)
+	item.text = text
 	item.mouse_filter = MOUSE_FILTER_IGNORE
 	return item
 
@@ -133,9 +136,9 @@ func _tick() -> void:
 func _list() -> void:
 	_page("list", "Scamy    /    Lista rozmów", UI.TEXT)
 	var total := book.office.total()
-	var step := Economy.OfficeProgress.PER_LEVEL
-	var value := total % step
-	xp = _label("Biuro   •   Poz. %d" % book.office_level(), 30, 86, 164, 34, 17, UI.GOLD, true)
+	var step := book.office.cost(book.office_level())
+	var value := book.office.fraction()
+	xp = _label(tr("Biuro   •   Poz. %d") % book.office_level(), 30, 86, 164, 34, 17, UI.GOLD, true)
 	xp.set_meta("total", total)
 	_block(192, 99, 210, 9, UI.TILE, 4)
 	if value > 0:
@@ -144,16 +147,16 @@ func _list() -> void:
 	var next := "Wszystkie rozmowy są dostępne"
 	for scenario: ScamDefinition in book.cases.values():
 		if scenario.required_level > book.office_level():
-			next = "Następna rozmowa za %d XP    •    Poz. %d" % [
+			next = tr("Następna rozmowa za %d XP    •    Poz. %d") % [
 				Economy.OfficeProgress.required(scenario.required_level) - total, scenario.required_level]
 			break
 	var goal := _label(next, 545, 86, 405, 34, 15, UI.MINT, true)
 	goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_label("XP za nowy rekord w każdej kategorii     •     Biurka +%d     /     Pracownicy +%d     /     Dekoracje +%d" % [
+	_label(tr("XP za dni pracy, misje i rekordy     •     Biurka +%d     /     Pracownicy +%d     /     Dekoracje +%d") % [
 		Economy.OfficeProgress.DESK, Economy.OfficeProgress.HIRE, Economy.OfficeProgress.DECOR],
 		30, 118, 920, 25, 14, UI.MUTED)
 	var y := 155
-	for def: ScamDefinition in book.cases.values():
+	for def: ScamDefinition in book.cases.values().slice(list_page * 4, list_page * 4 + 4):
 		var won: bool = ScamManager.is_unlocked(def)
 		var locked := book.office_level() < def.required_level
 		var tint := UI.MUTED if locked else (UI.MINT if won else UI.GOLD)
@@ -162,19 +165,27 @@ func _list() -> void:
 		if locked:
 			avatar.modulate = Color("818ca2")
 		_label(def.display_name, 124, y + 10, 392, 30, 18, UI.TEXT if not locked else UI.MUTED, true)
-		var detail := "%s    •    Nagroda do $%d" % [def.client, def.base_payout]
+		var detail := tr("%s    •    Nagroda do %d zł") % [tr(def.client), def.base_payout]
 		if won:
-			detail = "Zespół %d/%d    •    Bazowo %d s    •    +$%d" % [
+			detail = tr("Zespół %d/%d    •    Bazowo %d s    •    +%d zł") % [
 				ScamManager.assigned_count(String(def.id)), ScamManager.MAX_ASSIGNED, def.duration_seconds, def.completion_bonus]
 		_label(detail, 124, y + 42, 405, 28, 14, UI.MUTED)
 		var state := "Odblokowano" if won else "Do rozegrania"
 		if locked:
-			state = "Poz. %d   •   za %d XP" % [def.required_level, Economy.OfficeProgress.required(def.required_level) - total]
+			state = tr("Poz. %d   •   za %d XP") % [def.required_level, Economy.OfficeProgress.required(def.required_level) - total]
 		_label(state, 540, y + 20, 170, 45, 15, tint, true)
 		var button := _action("Zarządzaj" if won else ("Zablokowany" if locked else "Rozpocznij"), 735, y + 21, 192, _select.bind(def), tint)
 		button.disabled = locked
 		y += 89
-	_label("Osiągnij wymagany poziom i wygraj rozmowę, aby przypisać scam nawet 3 pracownikom.", 30, 510, 915, 34, 14, UI.MUTED)
+	_label("Wygraj rozmowę, a potem przydziel do niej maks. 3 osoby.", 30, 510, 590, 34, 14, UI.MUTED)
+	_action("Wstecz", 635, 510, 92, _turn.bind(-1)).disabled = list_page == 0
+	_label("%d / 4" % (list_page + 1), 758, 512, 64, 34, 15, UI.TEXT)
+	_action("Dalej", 836, 510, 114, _turn.bind(1)).disabled = list_page == 3
+
+
+func _turn(direction: int) -> void:
+	list_page = clampi(list_page + direction, 0, 3)
+	_list()
 
 
 func _select(def: ScamDefinition) -> void:
@@ -241,6 +252,13 @@ func _animate_call() -> void:
 	var ink := Color("292638")
 	if talking and sin(elapsed * 24.0) > -0.15:
 		animation.draw_rect(Rect2(Vector2(17, 23) * scale_px, Vector2(6, 2) * scale_px), ink)
+	if previous <= 12 and not talking:
+		animation.draw_rect(Rect2(Vector2(17,24)*scale_px,Vector2(6,1)*scale_px),ink)
+		for x in [16,23]:
+			animation.draw_rect(Rect2(Vector2(x,23)*scale_px,Vector2(1,1)*scale_px),ink)
+	elif previous >= 65:
+		animation.draw_rect(Rect2(Vector2(16,23)*scale_px,Vector2(8,3)*scale_px),ink)
+		animation.draw_rect(Rect2(Vector2(27,16)*scale_px,Vector2(2,4)*scale_px),Color("8adbff"))
 	if previous > current.safe_suspicion:
 		for i in 3:
 			animation.draw_rect(Rect2(Vector2(13 + i * 2, 14 + i) * scale_px, Vector2(2, 1) * scale_px), ink)
@@ -272,10 +290,10 @@ func _step(step: ScamStep, index: int) -> void:
 	busy = false
 	_clear_actions()
 	chapter.add_theme_color_override("font_color", UI.MINT)
-	chapter.text = "ROZMOWA   %d / %d     •     %s" % [index + 1, current.steps.size(), current.client.to_upper()]
+	chapter.text = tr("ROZMOWA   %d / %d     •     %s") % [index + 1, current.steps.size(), tr(current.client).to_upper()]
 	_say(step.prompt)
 	for i in step.choices.size():
-		var b := UI.action(actions, "    %d     %s" % [i + 1, step.choices[i].text], 600, 44)
+		var b := UI.action(actions, "    %d     %s" % [i + 1, tr(step.choices[i].text)], 600, 44)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		UI.button(b, UI.TILE, UI.TEXT, 15)
 		b.pressed.connect(_choose.bind(i))
@@ -296,12 +314,12 @@ func _reaction(choice: ScamChoice) -> void:
 	var delta := encounter.suspicion - previous
 	previous = encounter.suspicion
 	var ink := RED if delta > 0 else UI.MINT
-	chapter.text = "REAKCJA    /    Podejrzliwość %+d" % delta
+	chapter.text = tr("REAKCJA    /    Podejrzliwość %+d") % delta
 	chapter.add_theme_color_override("font_color", ink)
 	var pulse := face.create_tween()
 	pulse.tween_property(face, "modulate", Color.WHITE.lerp(ink, 0.45), 0.15)
 	pulse.tween_property(face, "modulate", Color.WHITE, 0.35)
-	var line := UI.label(actions, "Ty: „%s”" % choice.text, 15, UI.MUTED)
+	var line := UI.label(actions, tr("Ty: „%s”") % tr(choice.text), 15, UI.MUTED)
 	line.custom_minimum_size.y = 56
 	var next := UI.action(actions, "Dalej", 600, 44)
 	UI.button(next, UI.MINT, UI.DEEP, 15)
@@ -313,28 +331,38 @@ func _meter(value: int, maximum: int) -> void:
 	var ink := UI.MINT if chance == 0 else (RED if chance >= 50 else UI.GOLD)
 	meter.add_theme_stylebox_override("fill", UI.box(ink))
 	meter.create_tween().tween_property(meter, "value", value, 0.32)
-	risk.text = "Podejrzliwość   %d / %d          Ryzyko porażki   %d%%" % [value, maximum, chance]
-	amount.text = "Możliwa wypłata   $%d     •     Porażka   $0" % (0 if value >= maximum else current.payout_for(value))
+	risk.text = tr("Podejrzliwość   %d / %d          Ryzyko porażki   %d%%") % [value, maximum, chance]
+	amount.text = tr("Możliwa wypłata   %d zł     •     Porażka   0 zł") % (0 if value >= maximum else current.payout_for(value))
 
 
 func _finish(reported: bool, payout: int, suspicion: int) -> void:
 	_page("result", current.display_name, UI.TEXT)
 	var ink := RED if reported else UI.MINT
 	_client(current, 56, 149, 260)
-	_label("Klient się rozłączył" if reported else "Scam odblokowany", 357, 151, 565, 55, 27, ink, true)
-	_label("Podejrzliwość  %d / %d    •    Wypłata  $%d" % [suspicion, current.max_suspicion, payout], 357, 219, 560, 44, 19, UI.GOLD, true)
-	var summary := "Klient zgłosił rozmowę. Zainteresowanie policji wynosi %d/100." % book.heat
+	var result := "Klient zgłosił rozmowę" if reported else ("Pełne zaufanie" if suspicion <= 10 else ("Umowa z obawami" if suspicion > 30 else "Scam odblokowany"))
+	_label(result, 357, 151, 565, 55, 27, ink, true)
+	_label(tr("Podejrzliwość  %d / %d    •    Wypłata  %d zł") % [suspicion, current.max_suspicion, payout], 357, 219, 560, 44, 19, UI.GOLD, true)
+	var summary := tr("„Za kogo mnie masz, pajacu?! Rozłączam się!”\nZgłoszenie klienta. Policja %d/100.") % book.heat
 	if not reported:
-		summary = "Wypłata trafiła na konto. Przypisz do 3 osób. Każda dostanie premię $%d za ukończoną rozmowę (bazowo %d s)." % [current.completion_bonus, current.duration_seconds]
+		summary = tr("Wypłata trafiła na konto. Przypisz do 3 osób. Każda dostanie premię %d zł za ukończoną rozmowę (bazowo %d s).") % [current.completion_bonus, current.duration_seconds]
+		if current.required_level >= 8:
+			summary += "  +%d XP" % (current.required_level * (10 if suspicion <= 10 else 6))
 	_label(summary, 357, 276, 535, 85, 17, UI.MUTED)
 	_action("Spróbuj ponownie" if reported else "Przypisz pracownikowi", 357, 389, 258, _begin if reported else _team)
 	_action("Lista rozmów", 633, 389, 190, _list, UI.MUTED)
+	var topic: int = book.campaign.story.TYPES.get(String(current.id),-1)
+	if topic>=0:
+		_label(tr("Ślad w aktach")+"   •   "+tr(book.campaign.story.FILES[topic][0]),357,454,550,32,16,UI.GOLD)
+		if not reported:
+			_action("Przeczytaj zeznanie",357,493,310,file_requested.emit.bind(topic),UI.GOLD)
 
 
 func _team() -> void:
-	_page("team", current.display_name + "    /    Zespół", UI.TEXT)
+	_page("team", tr(current.display_name) + tr("    /    Zespół"), UI.TEXT)
 	assignment_info = _label("", 30, 94, 920, 38, 16, UI.GOLD, true)
 	_refresh_assignments()
+	if current.pressure:
+		_label(tr("Wymagana presja %d i perswazja %d    •    Szkolenia w Firma → Kadry") % [current.pressure,current.persuasion],32,505,910,30,14,UI.MUTED)
 	if WorkerManager.employees.is_empty():
 		_label("Nie masz jeszcze pracowników. Scenariusz pozostaje odblokowany.", 90, 202, 800, 70, 20, UI.TEXT, true)
 		_action("Otwórz rekrutację", 90, 300, 240, _recruit)
@@ -376,7 +404,7 @@ func _team() -> void:
 func _refresh_assignments() -> void:
 	var count: int = ScamManager.assigned_count(String(current.id))
 	var full: bool = count >= ScamManager.MAX_ASSIGNED
-	assignment_info.text = "Przypisano %d/%d    •    Bazowo %d s na rozmowę    •    Premia +$%d" % [
+	assignment_info.text = tr("Przypisano %d/%d    •    Bazowo %d s na rozmowę    •    Premia +%d zł") % [
 		count, ScamManager.MAX_ASSIGNED, current.duration_seconds, current.completion_bonus]
 	if full:
 		assignment_info.text += "    •    Brak wolnych miejsc"
@@ -387,19 +415,23 @@ func _refresh_assignments() -> void:
 func _row(worker: WorkerData, status: Label, button: Button, full: bool) -> void:
 	var active: ScamDefinition = book.cases.get(worker.scam_id)
 	var same := active == current
-	status.text = active.display_name if active else "Bez scamu"
+	status.text = tr(active.display_name) if active else tr("Bez scamu")
 	if worker.on_break:
 		status.text += "    •    Przerwa"
 	elif not worker.has_workplace():
 		status.text += "    •    Bez biurka"
 	else:
-		status.text += "    •    Biurko %d" % worker.workplace_id
+		status.text += tr("    •    Biurko %d") % worker.workplace_id
 		status.text += "    •    %.1f s" % (current.duration_seconds / worker.work_speed())
 	status.add_theme_color_override("font_color", UI.MINT if same else UI.MUTED)
 	button.text = "Odepnij" if same else ("Zmień scam" if active else "Przypisz")
 	button.disabled = full and not same
 	if button.disabled:
 		button.text = "Limit 3/3"
+	elif not same and not current.qualifies(worker):
+		button.disabled = true
+		button.text = "Za małe staty"
+		status.text = tr("Presja %d/%d   •   Perswazja %d/%d") % [worker.praca_pod_presja,current.pressure,worker.sila_perswazji,current.persuasion]
 	UI.button(button, UI.TILE if same else UI.MINT, UI.TEXT if same else UI.DEEP)
 
 

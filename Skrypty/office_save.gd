@@ -2,7 +2,9 @@ extends RefCounted
 
 # JSON zawiera tylko dane gry. Sceny dobieramy wyłącznie z lokalnego katalogu.
 const FILE := "user://sct_office_v1.json"
-const VERSION := 8
+const VERSION := 9
+const Company = preload("res://Skrypty/company.gd")
+const STAFF := ["hunger", "thirst", "bladder", "division", "raise_at", "upset", "rapport", "buddy", "inspiration"]
 const V7_XP_PER_LEVEL := 100
 const OfficeProgress = preload("res://Skrypty/office_progress.gd")
 const Gear = preload("res://Skrypty/station_gear.gd")
@@ -22,10 +24,11 @@ func _people(workers: Array) -> Array:
 	var result := []
 	for worker in workers:
 		var record := {}
-		for key in FIELDS:
+		for key in FIELDS + STAFF:
 			record[key] = worker.get(key)
 		record["scam_id"] = worker.scam_id
 		record["mistakes"] = worker.mistakes
+		record["report_bias"] = worker.report_bias
 		result.append(record)
 	return result
 
@@ -46,6 +49,8 @@ func snapshot(game) -> Dictionary:
 		})
 	return {
 		"version": VERSION,
+		"company": game.book.company.snapshot(),
+		"campaign": game.book.campaign.snapshot(),
 		"cleaner": WorkerManager.cleaner_hired,
 		"economy": ScamManager.economy.snapshot(),
 		"unlocked": ScamManager.unlocked.keys(),
@@ -137,6 +142,20 @@ func _restore_person(data, hired: bool, desks: Dictionary, used_ids: Dictionary,
 		worker.set(key, int(data[key]) if worker.get(key) is int else data[key])
 	if not _int_in(data.get("mistakes", 0), 0, MAX_AMOUNT):
 		return null
+	for field in STAFF:
+		var value = data.get(field, worker.get(field))
+		var limit_value := 2147483647 if field in ["raise_at","buddy"] else (3 if field == "division" else 1000)
+		if worker.get(field) is int:
+			if not _int_in(value,0,limit_value - 1):
+				return null
+			worker.set(field,int(value))
+		elif not _number(value,limit_value) and not (field == "rapport" and _number(-float(value) if value is float or value is int else null, 100)):
+			return null
+		else:
+			worker.set(field,value)
+	if not _int_in(data.get("report_bias",10), 0, 100):
+		return null
+	worker.report_bias = int(data.get("report_bias",10))
 	worker.mistakes = int(data.get("mistakes", 0))
 	worker.scam_id = data.get("scam_id", "")
 	worker.is_hired = hired
@@ -154,6 +173,9 @@ func _valid_finances(data: Dictionary) -> bool:
 		return false
 	if not ledger.has("talents"):
 		ledger["talents"] = Progress.new().snapshot()
+	if data.version < 9 and ledger.talents is Dictionary and _int_in(ledger.talents.get("work"),0,1920):
+		var earned := int(ledger.talents.work)
+		ledger.talents.work = mini((Progress.capacity() - 1) * Progress.PER_POINT, Progress.PER_POINT + floori(earned * Progress.PER_POINT / 120.0))
 	if not Progress.valid(ledger.talents):
 		return false
 	if not _int_in(ledger.get("day"), 1, 2147483647) or not _number(ledger.get("elapsed"), Economy.DAY_SECONDS) or ledger.elapsed >= Economy.DAY_SECONDS:
@@ -218,6 +240,8 @@ func _upgrade(data: Dictionary) -> bool:
 
 # Przygotuj komplet danych poza drzewem. Wadliwy zapis nie usuwa bieżącej gry.
 func _prepare(game, data: Dictionary) -> Dictionary:
+	if not game.book.campaign.valid(data.get("campaign",{})):
+		return {}
 	var count: int = game.grid.get_child_count()
 	# JSON zwraca liczby jako float, a sprawdzanie wersji w tablicy rozróżnia typy.
 	if not _int_in(data.get("version"), 1, VERSION):
@@ -261,9 +285,16 @@ func _prepare(game, data: Dictionary) -> Dictionary:
 					return {}
 				record["on_break"] = false
 		data.version = 7
-	if data.get("version") not in [7, VERSION] or not _valid_finances(data):
+	if data.get("version") not in [7, 8, VERSION] or not _valid_finances(data):
 		return {}
-	if data.get("columns") != game.grid.columns or data.get("cells") != count:
+	if data.version < 9:
+		data["company"] = Company.new().snapshot()
+		data.economy.elapsed *= 3
+	if not _valid_company(data.get("company")):
+		return {}
+	var side: int = Company.SIDE[int(data.company.site)]
+	count = side * side
+	if data.get("columns") != side or data.get("cells") != count:
 		return {}
 	if not _int_in(data.get("next_employee"), 1, 2147483647) or not _int_in(data.get("next_desk"), 1, 2147483647):
 		return {}
@@ -301,16 +332,12 @@ func _prepare(game, data: Dictionary) -> Dictionary:
 			return {}
 		elif kind.category == "Decorations":
 			decorations += 1
-		var temp := kind.furniture_scene.instantiate()
-		var cells: Array = game.cells_at(int(entry.cell), temp.rect.size)
-		temp.free()
-		if cells.is_empty():
+		# Katalog zawiera meble jednopolowe. Sprawdź mapę przed zmianą siatki.
+		var cell := int(entry.cell)
+		if occupied.has(cell):
 			return {}
-		for cell in cells:
-			if occupied.has(cell):
-				return {}
-			occupied[cell] = true
-		items.append({"kind": kind, "dirt": float(entry.get("dirt", 0.0)), "cells": cells, "desk": desk, "flip": entry.flip,
+		occupied[cell] = true
+		items.append({"kind": kind, "dirt": float(entry.get("dirt", 0.0)), "cell": cell, "desk": desk, "flip": entry.flip,
 			"desk_level": int(entry.desk_level), "pc_level": int(entry.pc_level)})
 	if data.employees.size() > capacity:
 		return {}
@@ -359,10 +386,16 @@ func _prepare(game, data: Dictionary) -> Dictionary:
 	var ratio := float(OfficeProgress.PER_LEVEL) / V7_XP_PER_LEVEL
 	var old_limit := 6 * V7_XP_PER_LEVEL
 	var max_carried := old_limit if data.version == 7 else floori((base + old_limit) * ratio) - base
+	if data.version >= 9:
+		max_carried = MAX_AMOUNT
 	if not _int_in(saved.get("carried"), 0, max_carried):
 		return {}
 	if data.version == 7:
 		saved.carried = floori((base + int(saved.carried)) * ratio) - base
+	if data.version < 9:
+		var old_total := base + int(saved.carried)
+		var level := mini(25, 1 + floori(old_total / 150.0))
+		saved.carried = maxi(0, OfficeProgress.required(level) + floori((old_total % 150) * OfficeProgress.cost(level) / 150.0) - base)
 		data.version = VERSION
 	var progress := OfficeProgress.new()
 	progress.restore(saved)
@@ -379,8 +412,9 @@ func load_office(game) -> Error:
 	if plan.is_empty():
 		return ERR_FILE_CORRUPT
 	game._set_views(false, false)
-	game.crew.clear()
-	game.conditions.clear()
+	game.life.resize(game, Company.SIDE[int(data.company.site)])
+	game.book.company.restore(data.company)
+	game.book.campaign.restore(data.get("campaign",{}))
 	game.selected_object = null
 	game.worker_menu_choices.clear()
 	game.furniture_menu.clear()
@@ -398,10 +432,10 @@ func load_office(game) -> Error:
 	game.next_workplace_id = int(data.next_desk)
 	for entry in plan.items:
 		var item = game.create_furniture(entry.kind)
-		item.occupied_cells = entry.cells
-		item.global_position = game.anchor_position(entry.cells[0])
+		item.occupied_cells = [game.grid.get_child(entry.cell)]
+		item.global_position = game.anchor_position(item.occupied_cells[0])
 		item.flip_h = entry.flip
-		for cell in entry.cells:
+		for cell in item.occupied_cells:
 			cell.full = true
 		if entry.desk > 0:
 			item.dirt = entry.dirt
@@ -417,10 +451,43 @@ func load_office(game) -> Error:
 	for id in data.unlocked:
 		ScamManager.unlocked[StringName(id)] = true
 	ScamManager.economy.restore(data.economy)
-	game.catalog.refresh_selection()
+	game.life.rebuild(game)
+	game.catalog.refresh_catalog()
 	game._sync_workplace_capacity()
 	game._refresh_comfort()
 	game.crew.tick(game, 0.0, true)
 	WorkerManager.employees_changed.emit()
 	game.get_node("Camera/Camera2D").reset_view()
 	return OK
+
+
+func _valid_company(data) -> bool:
+	if not data is Dictionary or not data.has_all(Company.SAVED):
+		return false
+	var defaults := Company.new()
+	for key in Company.SAVED:
+		var value = data[key]
+		match typeof(defaults.get(key)):
+			TYPE_INT:
+				if not _int_in(value, 0, MAX_AMOUNT):
+					return false
+			TYPE_FLOAT:
+				if not _number(value,MAX_AMOUNT):
+					return false
+			TYPE_STRING:
+				if not value is String or value.length() > 48:
+					return false
+			TYPE_BOOL:
+				if not value is bool:
+					return false
+	if data.site >= Company.SIDE.size() or data.outfit >= Company.CLOTHES.size() or data.look > 99:
+		return false
+	if not data.warnings is Array or data.warnings.size() > 12 or not data.warehouse is Dictionary:
+		return false
+	for line in data.warnings:
+		if not line is String or line.length() > 512:
+			return false
+	for key in data.warehouse:
+		if not key is String or not key.is_valid_int() or not CatalogManager.find_item(int(key)) or not _int_in(data.warehouse[key], 1, 1000000):
+			return false
+	return true

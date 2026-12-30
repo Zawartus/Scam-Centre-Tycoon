@@ -7,3 +7,6 @@ extends Resource
 @export var suspicion_delta: int = 0
 ## Reakcja klienta pokazywana po wyborze (opcjonalna).
 @export_multiline var client_reaction: String
+
+
+var follow_up: ScamStep

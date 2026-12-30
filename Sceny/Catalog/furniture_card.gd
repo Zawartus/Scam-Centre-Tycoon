@@ -40,12 +40,14 @@ func setup(furniture: FurnitureData) -> void:
 	furniture_data = furniture
 	icon.texture = furniture.icon
 	furniture_name.text = furniture.furniture_name
-	var effect := "+%d stanowisko" % furniture.worker_slots if furniture.worker_slots else "+%d komfortu" % furniture.comfort_bonus
+	var effect := tr("+%d stanowisko") % furniture.worker_slots if furniture.worker_slots else tr("+%d komfortu") % furniture.comfort_bonus
 	if furniture.light_range > 0:
-		effect = "Światło do %d pól" % furniture.light_range
+		effect = tr("Światło do %d pól") % furniture.light_range
 	elif furniture.cooling_range > 0:
-		effect = "Chłodzenie do %d pól" % furniture.cooling_range
-	price.text = "$%d    •    %s" % [furniture.price, effect]
+		effect = tr("Chłodzenie do %d pól") % furniture.cooling_range
+	if furniture.group:
+		effect = tr(furniture.description)
+	price.text = "%d zł    •    %s" % [furniture.price, effect]
 	tooltip_text = furniture.description
 
 
@@ -54,17 +56,26 @@ func show_selection(selected: bool) -> void:
 	bg.set_content_margin_all(8)
 	add_theme_stylebox_override("panel", bg)
 	UI.button(select_button, UI.MINT if selected else UI.EDGE, UI.DEEP if selected else UI.TEXT, 13)
+	var lock := furniture_data.lock_text(ScamManager.economy.company)
+	if lock:
+		select_button.disabled = true
+		select_button.text = lock
+		return
+	if furniture_data.stored(ScamManager.economy.company):
+		select_button.disabled = false
+		select_button.text = tr("Z magazynu  ×%d") % furniture_data.stored(ScamManager.economy.company)
+		return
 	var missing: int = furniture_data.price - ScamManager.money
 	select_button.disabled = missing > 0
 	if missing > 0:
-		select_button.text = "Brakuje $%d" % missing
+		select_button.text = tr("Brakuje %d zł") % missing
 	else:
-		select_button.text = "Wybrano" if selected else "Wybierz"
+		select_button.text = tr("Wybrano") if selected else tr("Wybierz")
 		var xp: int = ScamManager.economy.office.furniture_reward(furniture_data)
 		if xp > 0:
 			select_button.text += "    •    +%d XP" % xp
 
 
 func _on_select_pressed() -> void:
-	if ScamManager.money >= furniture_data.price:
+	if not select_button.disabled:
 		CatalogManager.select_furniture(furniture_data)

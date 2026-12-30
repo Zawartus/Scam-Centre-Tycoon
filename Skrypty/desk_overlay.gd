@@ -35,10 +35,12 @@ var countdown: Label
 var meter: ProgressBar
 var values: Array[Label] = []
 var details: Label
+var staff: Button
 var action: Button
 var rest: Button
 var tracked: WorkerData
 var bars: Dictionary = {}
+var alerts := {}
 
 
 func setup(scene) -> void:
@@ -97,7 +99,10 @@ func setup(scene) -> void:
 	for i in 3:
 		values.append(_label(18, 218 + i * 28, 314, 26, 14, UI.TEXT))
 	details = _label(18, 306, 312, 87, 13, UI.MUTED)
-	levels = _label(18, 396, 312, 28, 14, UI.GOLD, true)
+	levels = _label(18, 396, 212, 28, 13, UI.GOLD, true)
+	staff = UI.action(stats,"Kadry",85,29)
+	staff.position = Vector2(243,396)
+	staff.pressed.connect(_open_staff)
 	rest = UI.action(stats, "Daj przerwę", 158, 38)
 	rest.position = Vector2(170, 437)
 	rest.tooltip_text = "Przerwa zachowuje stanowisko i postęp rozmowy. Zakończ ją, aby wrócić do pracy."
@@ -115,6 +120,13 @@ func _label(x: int, y: int, width: int, height: int, px: int, ink: Color, bold :
 	label.size = Vector2(width, height)
 	label.mouse_filter = MOUSE_FILTER_IGNORE
 	return label
+
+
+func _open_staff() -> void:
+	if is_instance_valid(selected) and selected.has_worker():
+		game.toolbar.company_panel.staff_id = selected.assigned_worker.employee_id
+		game.toolbar.company_panel.tab = 2
+		game.toolbar._company()
 
 
 func _toggle_break() -> void:
@@ -142,6 +154,10 @@ func clear() -> void:
 
 func pick() -> void:
 	var point := get_local_mouse_position()
+	for index in alerts:
+		if alerts[index].has_point(point):
+			game.console.open_file(index)
+			return
 	for desk in bars:
 		if is_instance_valid(desk) and bars[desk].has_point(point):
 			_select(desk)
@@ -172,9 +188,10 @@ func _select(desk: Sprite2D) -> void:
 
 
 func _refresh_card() -> void:
-	title.text = "Stanowisko  /  %02d" % selected.workplace_id
-	levels.text = "Biurko  %d/3      •      Komputer  %d/3" % [selected.gear.desk_level, selected.gear.pc_level]
+	title.text = tr("Stanowisko  /  %02d") % selected.workplace_id
+	levels.text = tr("Biurko  %d/5      •      Komputer  %d/5") % [selected.gear.desk_level, selected.gear.pc_level]
 	var worker: WorkerData = selected.assigned_worker
+	staff.visible = worker != null
 	rest.visible = worker != null
 	if worker == null:
 		if action.size.x != 310:
@@ -182,7 +199,7 @@ func _refresh_card() -> void:
 		tracked = null
 		face.texture = empty_icon
 		person.text = "Wolne stanowisko"
-		role.text = "Komfort  %d/100" % roundi(game.calculate_comfort(selected))
+		role.text = tr("Komfort  %d/100") % roundi(game.calculate_comfort(selected))
 		job.text = "Brak pracownika"
 		meter.value = 0
 		countdown.text = ""
@@ -199,25 +216,26 @@ func _refresh_card() -> void:
 		action.text = "Scamy   C"
 		action.size.x = 144
 	rest.text = "Zakończ przerwę" if worker.on_break else "Daj przerwę"
-	role.text = "Poz. %d    •    Pensja $%d / dzień" % [worker.level(), worker.salary]
+	role.text = tr("Poz. %d    •    Pensja %d zł / dzień") % [worker.level(), worker.salary]
 	var scenario: ScamDefinition = book.cases.get(worker.scam_id)
 	job.text = scenario.display_name if scenario else "Zwykła obsługa"
 	meter.value = worker.job_seconds / scenario.duration_seconds if scenario else 0.0
 	if worker.on_break:
-		countdown.text = "Przerwa    •    Pełna energia" if worker.energy >= 100 else "Przerwa    •    Regeneracja energii"
+		var activity: String = {"wc":"Toaleta","food":"Posiłek","drink":"Napoje","game":"Gry","rest":"Odpoczynek"}.get(worker.activity,"Regeneracja energii")
+		countdown.text = "Przerwa    •    " + activity
 	elif worker.walk_left > 0.0:
-		countdown.text = "W drodze do biurka    •    %.1f s" % worker.walk_left
+		countdown.text = tr("W drodze do biurka    •    %.1f s") % worker.walk_left
 	elif scenario:
 		var left := worker.seconds_left(scenario.duration_seconds)
-		countdown.text = "Pozostało %.1f s    •    Premia +$%d" % [left, scenario.completion_bonus]
+		countdown.text = tr("Pozostało %.1f s    •    Premia +%d zł") % [left, scenario.completion_bonus]
 	else:
-		countdown.text = "Przychód  $%.2f/s" % book.base_rate(worker)
-	values[0].text = "Energia  %d/100     Komfort  %d/100" % [roundi(worker.energy), roundi(worker.komfort)]
-	values[1].text = "Morale  %d/100    Perswazja  %d/100" % [roundi(worker.hapiness), worker.sila_perswazji]
-	values[2].text = "Pod presją  %d/100" % worker.praca_pod_presja
+		countdown.text = tr("Przychód  %.2f zł/s") % book.base_rate(worker)
+	values[0].text = tr("Energia  %d/100     Komfort  %d/100") % [roundi(worker.energy), roundi(worker.komfort)]
+	values[1].text = tr("Morale  %d/100    Perswazja  %d/100") % [roundi(worker.hapiness), worker.sila_perswazji]
+	values[2].text = tr("Pod presją  %d/100") % worker.praca_pod_presja
 	if scenario:
-		values[2].text += "    •    Ryzyko wpadki  %d%%" % roundi(book.mistake_chance(worker) * 100)
-	details.text = "Udane rozmowy   %d     •     Wpadki   %d\nOstatnia wypłata za rozmowę   %s\nŁączny przychód   %s" % [
+		values[2].text += tr("    •    Ryzyko wpadki  %d%%") % roundi(book.mistake_chance(worker) * 100)
+	details.text = tr("Udane rozmowy   %d     •     Wpadki   %d\nOstatnia wypłata za rozmowę   %s\nŁączny przychód   %s") % [
 		worker.completed, worker.mistakes, Finance.dollars(worker.last_payout), Finance.dollars(worker.earned_total)]
 	details.text += "\n" + worker.character_text()
 
@@ -240,6 +258,11 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	bars.clear()
+	alerts.clear()
+	var story = book.campaign.story
+	var mail_desk := -1
+	if not book.campaign.inbox.is_empty() and not game.assigned_workers.is_empty():
+		mail_desk = game.assigned_workers[book.campaign.inbox[0] % game.assigned_workers.size()].employee_id
 	for desk in game.placed_furniture:
 		if not game._is_workplace(desk):
 			continue
@@ -248,7 +271,14 @@ func _draw() -> void:
 		if desk == selected:
 			draw_arc(anchor, 13, 0, TAU, 28, UI.GOLD, 2.0, true)
 		var worker: WorkerData = desk.assigned_worker
-		if not worker or worker.scam_id.is_empty():
+		if not worker:
+			continue
+		var file: int = story.TYPES.get(worker.scam_id,-1)
+		if file >= 0 and story.answers[file]<0 and story.losses[file]>0 and not alerts.has(file):
+			_alert(transform_2d * Vector2(0,desk.get_rect().position.y-14),file)
+		elif worker.employee_id == mail_desk:
+			_alert(transform_2d * Vector2(0,desk.get_rect().position.y-14),-1)
+		if worker.scam_id.is_empty():
 			continue
 		var scenario: ScamDefinition = book.cases.get(worker.scam_id)
 		if not scenario:
@@ -263,6 +293,19 @@ func _draw() -> void:
 		draw_rect(rect, UI.DEEP)
 		draw_rect(rect.grow(-2), UI.EDGE)
 		draw_rect(Rect2(rect.position + Vector2(2, 2), Vector2((width - 4) * worker.job_seconds / scenario.duration_seconds, 5)), color)
+
+
+func _alert(top: Vector2,index: int) -> void:
+	var p := (top + Vector2(0,-62+roundf(3*sin(book.elapsed*4)))).round()
+	if p.y<8 or p.y>size.y-100:
+		return
+	alerts[index] = Rect2(p-Vector2(20,5),Vector2(40,52))
+	var pieces := [[-13,0,26,6],[-11,6,22,6],[-8,12,16,6],[-5,18,10,6],[-2,24,4,4],[-4,33,8,7]]
+	for item in pieces:
+		var r := Rect2(p+Vector2(item[0],item[1]),Vector2(item[2],item[3]))
+		draw_rect(r.grow(2),Color("523a4c"))
+	for item in pieces:
+		draw_rect(Rect2(p+Vector2(item[0],item[1]),Vector2(item[2],item[3])),Color("ffea25"))
 
 
 func _switch(show_shop: bool, show_conditions := false) -> void:
@@ -316,14 +359,14 @@ func _clean_desk() -> void:
 func _refresh_conditions() -> void:
 	refresh_left = 0.25
 	var r: Dictionary = game.conditions.report(game, selected)
-	score.text = "Komfort   %d / 100" % r.total
+	score.text = tr("Komfort   %d / 100") % r.total
 	score.add_theme_color_override("font_color", UI.MINT if r.total >= 70 else (UI.GOLD if r.total >= 50 else Finance.LOSS))
-	bonus.text = "Baza i premie  %d     •     Straty  %d" % [r.base, r.noise + r.dirt + r.heat + r.crowd + r.light]
+	bonus.text = tr("Baza i premie  %d     •     Straty  %d") % [r.base, r.noise + r.dirt + r.heat + r.crowd + r.light]
 	var hints := [
-		"Sąsiedzi przy pracy  %d   •   Rozsuń biurka" % r.noisy if r.noise else "Brak pracujących osób tuż obok",
-		"%d%%   •   Sprzątaczka w zakładce Zespół" % floori(selected.dirt),
-		"%d°C   •   %s" % [r.degrees, "Klimatyzacja" if r.cooled else ("Przyda się klimatyzator" if r.heat else "Aktywne komputery  %d" % r.pcs)],
-		"Meble wokół  %d/8   •   Do 3 bez kary" % r.nearby,
+		tr("Sąsiedzi przy pracy  %d   •   Rozsuń biurka") % r.noisy if r.noise else "Brak pracujących osób tuż obok",
+		tr("%d%%   •   Sprzątaczka w zakładce Zespół") % floori(selected.dirt),
+		"%d°C   •   %s" % [r.degrees, "Klimatyzacja" if r.cooled else ("Przyda się klimatyzator" if r.heat else tr("Aktywne komputery  %d") % r.pcs)],
+		tr("Meble wokół  %d/8   •   Do 3 bez kary") % r.nearby,
 		"Światło dzienne" if r.daylight else ("W zasięgu lampy" if r.lamp else "Postaw lampę do 2 pól od biurka")
 	]
 	var losses := [r.noise, r.dirt, r.heat, r.crowd, r.light]
@@ -334,7 +377,7 @@ func _refresh_conditions() -> void:
 		factors[i].hint.text = hints[i]
 	var price: int = game.conditions.CLEAN_PRICE
 	clean_button.disabled = selected.dirt < 5.0 or book.balance < price
-	clean_button.text = "Zleć sprzątanie    $%d" % price if selected.dirt >= 5.0 else "Sprzątanie od 5% brudu"
+	clean_button.text = tr("Zleć sprzątanie    %d zł") % price if selected.dirt >= 5.0 else "Sprzątanie od 5% brudu"
 
 
 func _build_shop() -> void:
@@ -354,8 +397,8 @@ func _build_shop() -> void:
 		var dots: Array[Panel] = []
 		for i in Gear.MAX_LEVEL:
 			var dot := Panel.new()
-			dot.position = Vector2(226 + 24 * i, 21)
-			dot.size = Vector2(20, 9)
+			dot.position = Vector2(206 + 19 * i, 21)
+			dot.size = Vector2(15, 9)
 			tile.add_child(dot)
 			dots.append(dot)
 		var effects := UI.label(tile, "", 14, UI.TEXT)
@@ -386,18 +429,18 @@ func _refresh_shop() -> void:
 		var target := mini(level, Gear.MAX_LEVEL - 1)
 		if row.level != level:
 			row.level = level
-			row.heading.text = ("Komputer" if pc else "Biurko") + "   " + str(level) + "/3"
+			row.heading.text = ("Komputer" if pc else "Biurko") + "   " + str(level) + "/5"
 			for i in Gear.MAX_LEVEL:
 				var ink: Color = row.accent if i < level else UI.EDGE
 				row.dots[i].add_theme_stylebox_override("panel", UI.box(ink, Color.TRANSPARENT, 2))
 		if pc:
 			var speed := roundi(gear.speed() * 100)
 			var next_speed := roundi(Gear.SPEED[target] * 100)
-			var line := "Wydajność PC   %d%%" % speed
+			var line := tr("Wydajność PC   %d%%") % speed
 			if not maxed:
 				line += "   →   %d%%" % next_speed
 			if scenario:
-				line += "\nRozmowa   %.1f s" % (scenario.duration_seconds / worker.work_speed())
+				line += tr("\nRozmowa   %.1f s") % (scenario.duration_seconds / worker.work_speed())
 				if not maxed:
 					line += "   →   %.1f s" % (scenario.duration_seconds / worker.speed_at(Gear.SPEED[target]))
 			else:
@@ -405,8 +448,8 @@ func _refresh_shop() -> void:
 			row.effects.text = line
 		else:
 			var drain := roundi(gear.drain() * 100)
-			var comfort := "Premia do komfortu   +%d" % Gear.COMFORT[idx]
-			var energy := "Zużycie przy biurku   %d%%" % drain
+			var comfort := tr("Premia do komfortu   +%d") % Gear.COMFORT[idx]
+			var energy := tr("Zużycie przy biurku   %d%%") % drain
 			if not maxed:
 				comfort += "   →   +%d" % Gear.COMFORT[target]
 				energy += "   →   %d%%" % roundi(Gear.DRAIN[target] * 100)
@@ -416,11 +459,11 @@ func _refresh_shop() -> void:
 		if maxed:
 			button.text = "Maksymalny poziom"
 		elif button.disabled:
-			button.text = "Koszt $%d   •   Brakuje $%d" % [price, price - book.balance]
+			button.text = tr("Koszt %d zł   •   Brakuje %d zł") % [price, price - book.balance]
 		else:
-			button.text = "Ulepsz do poz. %d    •    $%d" % [level + 1, price]
-	cash.text = "Saldo    %s" % Finance.dollars(book.balance)
-	resale.text = "Wartość przy sprzedaży    %s" % Finance.dollars(book.sell_price(game.station_value(selected)))
+			button.text = tr("Ulepsz do poz. %d    •    %d zł") % [level + 1, price]
+	cash.text = tr("Saldo    %s") % Finance.dollars(book.balance)
+	resale.text = tr("Wartość przy sprzedaży    %s") % Finance.dollars(book.sell_price(game.station_value(selected)))
 
 
 func _buy(pc: bool) -> void:
@@ -430,5 +473,5 @@ func _buy(pc: bool) -> void:
 	if game.upgrade_station(selected, pc):
 		var name_text := "Komputer" if pc else "Biurko"
 		var level: int = selected.gear.pc_level if pc else selected.gear.desk_level
-		game.toolbar.notify_player("%s    •    Poziom %d    •    −$%d" % [name_text, level, cost])
+		game.toolbar.notify_player(tr("%s    •    Poziom %d    •    −%d zł") % [name_text, level, cost])
 	_refresh_shop()

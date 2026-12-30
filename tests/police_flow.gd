@@ -91,7 +91,7 @@ func _run() -> void:
 	_check(not mail.visible and book.balance == cash - book.BRIBE and book.heat == book.HEAT_RESET, "Zapłata i wznowienie")
 	_check(not book.pay_bribe() and book.fines == book.BRIBE, "Brak podwójnej zapłaty")
 	book.heat = 99
-	book.elapsed = 59.98
+	book.elapsed = book.DAY_SECONDS - 0.02
 	_finish_call(book, worker, true)
 	_check(book.heat == 100 and mail.visible and mail.accept.disabled and not book.pay_bribe(), "Brak środków i próg o północy")
 	mail.decline.pressed.emit()

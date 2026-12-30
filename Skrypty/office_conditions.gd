@@ -27,6 +27,8 @@ func report(game, desk) -> Dictionary:
 	var person: WorkerData = desk.assigned_worker
 	if person and person.personality == WorkerData.Personality.OPTIMISM:
 		base += 10
+	if person and person.rapport < -40:
+		base -= 6
 	var tile := _tile(game, desk)
 	var origin: Vector2 = game._committed_position(desk)
 	var nearby := 0
@@ -36,7 +38,10 @@ func report(game, desk) -> Dictionary:
 	var lamp := false
 	for item in game.placed_furniture:
 		var data: FurnitureData = item.furniture_data
-		var offset := (_tile(game, item) - tile).abs()
+		var other := _tile(game, item)
+		var offset := (other - tile).abs()
+		if game.life.rooms.get(other) != game.life.rooms.get(tile):
+			continue
 		var radius := maxi(offset.x, offset.y)
 		if radius == 1:
 			nearby += 1
@@ -56,7 +61,7 @@ func report(game, desk) -> Dictionary:
 	var dirt := floori(desk.dirt / 5.0)
 	var heat := 2 * (degrees - 22)
 	var crowd := maxi(0, nearby - 3) * 3
-	var daylight := tile.x < 3
+	var daylight: bool = tile.x < 3 and not game.book.night() and game.life.rooms.get(tile) == game.life.rooms.get(Vector2i(0,tile.y))
 	var light := 0 if daylight or lamp else 10
 	return {
 		"base": base, "total": clampi(base - noise - dirt - heat - crowd - light, 0, 100),
@@ -134,7 +139,7 @@ func _clean(game, delta: float) -> bool:
 	var goal := entry
 	if target:
 		goal = game._committed_position(target) + Vector2(0, 30)
-	if cleaner.destination != goal:
+	if cleaner.destination != goal or (not cleaner.arrived() and cleaner.revision != game.life.layout_revision):
 		cleaner.plan(layout, pitch, extent, goal, false, false, false)
 	cleaner.sweeping = target != null and cleaner.arrived()
 	cleaner.step(delta)

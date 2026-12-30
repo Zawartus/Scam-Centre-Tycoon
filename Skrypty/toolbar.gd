@@ -5,24 +5,12 @@ const Finance = preload("res://Skrypty/finance_panel.gd")
 const Economy = preload("res://Skrypty/economy.gd")
 var finance := Finance.new()
 var talents: Control
-var talent_button: Button
 var cases := preload("res://Scripts/case_panel.gd").new()
-var cases_button: Button
-var xp_bar := ProgressBar.new()
-var wallet: Button
-var forecast: Label
-var clock: ProgressBar
+var company_panel := preload("res://Skrypty/company_panel.gd").new()
+var hud := preload("res://Skrypty/retro_hud.gd").new()
 var mail := preload("res://Skrypty/police_mail.gd").new()
-var police := Button.new()
-var gauge := ProgressBar.new()
-var last_heat := -1
 var book: Economy
 var game
-var links: Array[Button] = []
-var status: Label
-var hint: Label
-var save_button: Button
-var load_button: Button
 var dialog := ConfirmationDialog.new()
 var notice := Label.new()
 var timeout := Timer.new()
@@ -32,98 +20,21 @@ var loading := false
 func setup(scene) -> void:
 	game = scene
 	book = ScamManager.economy
-	var top := _bar(true)
-	var logo := TextureRect.new()
-	logo.texture = UI.icon("office", UI.MINT, 3)
-	logo.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	top.add_child(logo)
-	logo.tooltip_text = "Scam Center Tycoon"
-	UI.spacer(top)
-	wallet = UI.action(top, "", 205, 40)
-	wallet.tooltip_text = "Finanse i tempo pracy   [F]"
-	wallet.pressed.connect(_toggle_finance)
-	UI.spacer(top)
-	for i in 3:
-		var b := UI.action(top, ["Biuro", "Budowa   B", "Zespół   V"][i], [92, 123, 113][i], 38)
-		b.pressed.connect(_switch.bind(i))
-		links.append(b)
-	talent_button = UI.action(top, "", 122, 38)
-	talent_button.pressed.connect(_toggle_talents)
-	cases_button = UI.action(top, "", 144, 38)
-	cases_button.pressed.connect(_toggle_cases)
-	UI.button(cases_button, UI.GOLD, UI.DEEP)
-	cases_button.add_child(xp_bar)
-	xp_bar.show_percentage = false
-	xp_bar.mouse_filter = MOUSE_FILTER_IGNORE
-	xp_bar.max_value = Economy.OfficeProgress.PER_LEVEL
-	xp_bar.add_theme_stylebox_override("background", UI.box(Color("bd8547"), Color.TRANSPARENT, 2))
-	xp_bar.add_theme_stylebox_override("fill", UI.box(UI.DEEP, Color.TRANSPARENT, 2))
-	xp_bar.position = Vector2(9, 31)
-	xp_bar.size = Vector2(126, 4)
+	add_child(hud)
+	hud.setup(self,game)
 	book.office_grew.connect(_on_office_grew)
-	UI.spacer(top)
-	save_button = UI.action(top, "Zapisz", 101, 36)
-	save_button.icon = UI.icon("save", UI.MINT)
-	UI.button(save_button)
-	save_button.tooltip_text = "Zapisz biuro   Ctrl+S"
-	save_button.pressed.connect(request_save)
-	load_button = UI.action(top, "Wczytaj", 112, 36)
-	load_button.icon = UI.icon("load", UI.GOLD)
-	UI.button(load_button)
-	load_button.pressed.connect(request_load)
-
-	var bottom := _bar(false)
-	clock = ProgressBar.new()
-	clock.show_percentage = false
-	clock.max_value = Economy.DAY_SECONDS
-	clock.step = 0.0
-	clock.custom_minimum_size = Vector2(64, 7)
-	clock.add_theme_stylebox_override("background", UI.box(UI.TILE))
-	clock.add_theme_stylebox_override("fill", UI.box(UI.GOLD))
-	bottom.add_child(clock)
-	forecast = UI.label(bottom, "", 14, UI.GOLD, true)
-	UI.spacer(bottom)
-	status = UI.label(bottom, "", 14, UI.MINT, true)
-	UI.spacer(bottom)
-	bottom.add_child(police)
-	police.custom_minimum_size = Vector2(157, 36)
-	police.pressed.connect(_toggle_finance)
-	police.add_child(gauge)
-	gauge.mouse_filter = MOUSE_FILTER_IGNORE
-	gauge.position = Vector2(8, 29)
-	gauge.show_percentage = false
-	gauge.add_theme_font_size_override("font_size", 1)
-	gauge.max_value = Economy.HEAT_LIMIT
-	gauge.add_theme_stylebox_override("background", UI.box(UI.EDGE))
-	gauge.add_theme_stylebox_override("fill", UI.box(UI.MINT))
-	gauge.size = Vector2(141, 5)
-	UI.spacer(bottom)
-	hint = UI.label(bottom, "", 13, UI.MUTED)
-	hint.clip_text = true
-	hint.size_flags_horizontal = SIZE_EXPAND_FILL
-	hint.custom_minimum_size.x = 318
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var reset := UI.action(bottom, "Wyśrodkuj", 108, 30)
-	reset.pressed.connect(game.camera.reset_view)
-	reset.name = "Reset"
-
 	talents = preload("res://Sceny/talent_tree.tscn").instantiate()
 	talents.hide()
 	add_child(talents)
-	book.talents.changed.connect(_talent_count)
 	book.talents.point_earned.connect(_point_earned)
-	_talent_count()
 	add_child(finance)
 	finance.setup(book)
 	finance.mouse_force_pass_scroll_events = false
 	add_child(cases)
 	cases.setup()
 	cases.team_requested.connect(_switch.bind(2))
-	book.changed.connect(_refresh_balance)
+	cases.file_requested.connect(game.console.open_file)
 	book.day_closed.connect(_day_report)
-	WorkerManager.employees_changed.connect(_refresh_balance)
-	WorkerManager.worker_stats_changed.connect(_refresh_balance)
-	_refresh_balance()
 	add_child(dialog)
 	dialog.confirmed.connect(_confirm)
 	dialog.canceled.connect(func(): loading = false)
@@ -140,6 +51,8 @@ func setup(scene) -> void:
 	add_child(timeout)
 	timeout.one_shot = true
 	timeout.timeout.connect(notice.hide)
+	add_child(company_panel)
+	company_panel.setup(game)
 	add_child(mail)
 	mail.setup(game, book)
 	var popup: PopupMenu = scene.furniture_menu
@@ -150,108 +63,26 @@ func setup(scene) -> void:
 	refresh()
 
 
-func _bar(top: bool) -> HBoxContainer:
-	var panel := Panel.new()
-	add_child(panel)
-	panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE if top else Control.PRESET_BOTTOM_WIDE)
-	panel.offset_top = 0 if top else -46
-	panel.offset_bottom = 64 if top else 0
-	panel.add_theme_stylebox_override("panel", UI.box(UI.DEEP, UI.TILE, 0))
-	var row := UI.row(panel, 9)
-	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 22
-	row.offset_right = -22
-	row.child_entered_tree.connect(func(child): child.size_flags_vertical = Control.SIZE_SHRINK_CENTER)
-	return row
-
-
 func _switch(i: int) -> void:
 	game._set_views(i == 1, i == 2)
 
 
 func refresh() -> void:
-	if not game:
-		return
-	var mode := 1 if not game.can_open_build_view else (2 if not game.can_open_emplyee_view else 0)
-	for i in links.size():
-		var active := i == mode
-		if not links[i].icon or links[i].get_meta("active", false) != active:
-			links[i].set_meta("active", active)
-			links[i].icon = UI.icon(["office", "build", "team"][i], UI.DEEP if active else UI.MUTED)
-			UI.button(links[i], UI.MINT if active else UI.NAVY, UI.DEEP if active else UI.MUTED)
-	load_button.disabled = not game.storage.exists()
-	load_button.tooltip_text = "Wczytaj biuro   Ctrl+L" if not load_button.disabled else "Nie ma jeszcze zapisu"
-	status.text = "Zespół  %d    /    Wolne  %d z %d" % [
-		WorkerManager.employees.size() + int(WorkerManager.cleaner_hired), WorkerManager.free_workers, WorkerManager.workplace_capacity]
-	hint.get_parent().get_node("Reset").visible = mode == 0
-	if mode == 0:
-		hint.text = "LPM Biurko    PPM Przesuń    Kółko Zoom"
-		if WorkerManager.workplace_capacity == 0:
-			hint.text = "Postaw biurko w zakładce Budowa   [B]"
-		elif WorkerManager.employees.is_empty():
-			hint.text = "Zatrudnij pracownika w zakładce Zespół   [V]"
-		elif game.assigned_workers.is_empty():
-			hint.text = "Budowa [B]  ›  PPM na biurku  ›  Przypisz"
-		if book.recovery_income() > 0:
-			hint.text = "Właściciel dorabia do biurka   +$5/s"
-	elif mode == 2:
-		hint.text = "B  Przejdź do budowy      Esc  Zamknij"
-	else:
-		if game.object:
-			hint.text = "R  Odbij       LPM  Zatwierdź       Esc  Anuluj"
-			if game.targetCell and not game.isValid:
-				hint.text = "Zajęte pole    /    Wybierz inne miejsce"
-		elif CatalogManager.selected_furniture:
-			hint.text = "LPM Podgląd    PPM Edytuj    Esc Wyjdź"
-		else:
-			hint.text = "Wybierz mebel    PPM Edytuj    Esc Wyjdź"
+	if game:
+		hud.refresh()
 
 
 func _on_office_grew(amount: int, old_level: int) -> void:
 	var level := book.office_level()
-	var message := "+%d XP    •    Poziom biura %d" % [amount, level]
+	var message := tr("+%d XP    •    Poziom biura %d") % [amount, level]
 	if level > old_level:
-		message = "+%d XP    •    Awans na poziom %d!" % [amount, level]
+		message = tr("+%d XP    •    Awans na poziom %d!") % [amount, level]
 		for scenario: ScamDefinition in book.cases.values():
 			if scenario.required_level > old_level and scenario.required_level <= level:
 				message += "    •    %s   [C]" % scenario.display_name
 	else:
-		message += "    •    %d / %d XP" % [book.office.total() % Economy.OfficeProgress.PER_LEVEL, Economy.OfficeProgress.PER_LEVEL]
+		message += "    •    %d / %d XP" % [book.office.fraction(), book.office.cost(level)]
 	notify_player(message, UI.GOLD if level > old_level else UI.MINT)
-
-
-func _refresh_balance() -> void:
-	if last_heat != book.heat:
-		last_heat = book.heat
-		var tint := Finance.LOSS if book.heat >= 80 else (UI.GOLD if book.heat >= 50 else UI.MINT)
-		UI.button(police, UI.NAVY, tint, 13)
-		police.text = "Policja    %d / 100" % book.heat
-		police.tooltip_text = "Wpadka pracownika  +%d–%d pkt i −%d morale.\nZgłoszenie klienta  +%d pkt. Noc  −%d pkt.\nPrzy 100 pkt dostaniesz mail. Łapówka $%d albo więzienie." % [
-			Economy.HEAT_MIN, Economy.HEAT_MAX, Economy.MORALE_LOSS, Economy.HEAT_REPORT, Economy.HEAT_NIGHT, Economy.BRIBE]
-		gauge.value = book.heat
-		gauge.add_theme_stylebox_override("fill", UI.box(tint))
-	var level := book.office_level()
-	cases_button.text = "Scamy   C   ·   Poz. %d" % level
-	xp_bar.value = book.office.total() % Economy.OfficeProgress.PER_LEVEL
-	cases_button.tooltip_text = "Poziom biura %d    •    %d / %d XP\nRozmowy i rozwój biura   [C]" % [
-		level, int(xp_bar.value), Economy.OfficeProgress.PER_LEVEL]
-	var net := book.projected_net()
-	wallet.text = "Finanse   %s   [F]" % Finance.dollars(book.balance)
-	wallet.tooltip_text = "Finanse i tempo pracy   [F]\nPrognozowane saldo po wypłatach: %s" % Finance.dollars(book.balance + net - book.sales - book.bonuses - book.resale + book.purchases + book.fines)
-	UI.button(wallet, UI.TILE, Finance.LOSS if book.balance < book.payroll() else UI.GOLD, 15)
-	forecast.text = "Dzień %d    /    Prognoza  %s" % [book.day, Finance.dollars(net, true)]
-	forecast.add_theme_color_override("font_color", Finance.tint(net))
-	clock.value = book.elapsed
-	clock.tooltip_text = "Do wypłaty: %d s" % ceili(Economy.DAY_SECONDS - book.elapsed)
-
-
-func _talent_count() -> void:
-	var points := book.talents.available()
-	var caption := "Talenty   T" if points == 0 else "Talenty   T  ·  %d" % points
-	if talent_button.text != caption:
-		talent_button.text = caption
-		talent_button.tooltip_text = "Rozwój biura   [T]   •   Wolne punkty: %d" % points
-		UI.button(talent_button, UI.NAVY, UI.GOLD if points else UI.MUTED)
 
 
 func _point_earned() -> void:
@@ -265,7 +96,6 @@ func _toggle_cases() -> void:
 	talents.hide()
 	finance.hide()
 	notice.hide()
-	cases_button.release_focus()
 	cases.open()
 
 
@@ -275,7 +105,6 @@ func _toggle_talents() -> void:
 	finance.hide()
 	notice.hide()
 	talents.visible = not talents.visible
-	talent_button.release_focus()
 
 
 func _toggle_finance() -> void:
@@ -284,11 +113,20 @@ func _toggle_finance() -> void:
 	talents.hide()
 	finance.visible = not finance.visible
 	notice.hide()
-	wallet.release_focus()
+
+
+func _company() -> void:
+	if dialog.visible or game.furniture_menu.visible or book.blocked() or cases.visible:
+		return
+	game._set_views(false,false)
+	finance.hide()
+	talents.hide()
+	notice.hide()
+	company_panel.open()
 
 
 func _input(event: InputEvent) -> void:
-	if not game or not event is InputEventKey or not event.pressed or event.echo:
+	if not game or game.console.visible or not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if book.blocked():
 		if event.keycode in [KEY_TAB, KEY_LEFT, KEY_RIGHT]:
@@ -296,6 +134,19 @@ func _input(event: InputEvent) -> void:
 			target.grab_focus()
 		elif event.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE] and (mail.accept.has_focus() or mail.decline.has_focus()):
 			return
+		get_viewport().set_input_as_handled()
+		return
+	if company_panel.visible:
+		if event.keycode == KEY_ESCAPE:
+			company_panel.hide()
+			get_viewport().set_input_as_handled()
+		return
+	if event.keycode == KEY_M and not cases.visible:
+		game.console.open("mail")
+		get_viewport().set_input_as_handled()
+		return
+	if event.keycode == KEY_G:
+		_company()
 		get_viewport().set_input_as_handled()
 		return
 	if cases.visible:
@@ -330,7 +181,7 @@ func notify_player(message: String, color := UI.MINT) -> void:
 
 func _day_report(number: int, net: int, payroll: int) -> void:
 	if not cases.visible and not talents.visible and not finance.visible and not dialog.visible and (net != 0 or payroll > 0):
-		notify_player("Dzień %d    /    Bilans %s    •    Pensje %s" % [
+		notify_player(tr("Dzień %d    /    Bilans %s    •    Pensje %s") % [
 			number, Finance.dollars(net, true), Finance.dollars(payroll)], Finance.tint(net))
 
 

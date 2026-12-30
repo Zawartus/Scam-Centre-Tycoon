@@ -7,6 +7,8 @@ const UI = preload("res://Skrypty/ui_style.gd")
 @onready var furniture_list: GridContainer = column.get_node("ScrollContainer/GridContainer")
 @onready var categories: HBoxContainer = column.get_node("Categories")
 var selected_category := "All"
+var filter := OptionButton.new()
+var groups := ["All", "Desks", "Electronics", "Decorations", "Stock"]
 
 
 func _ready() -> void:
@@ -18,13 +20,19 @@ func _ready() -> void:
 	var close: Button = column.get_node("Title/Close")
 	UI.button(close, UI.TILE, UI.TEXT, 18)
 	close.pressed.connect(func(): close_requested.emit())
-	for b in categories.get_children():
-		var category := String(b.name)
-		b.visible = category == "All" or CatalogManager.furniture_list.any(
-			func(item: FurnitureData): return item.category == category)
-		b.custom_minimum_size = Vector2(0, 32)
-		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		b.pressed.connect(filter_category.bind(category))
+	for child in categories.get_children():
+		child.hide()
+	categories.add_child(filter)
+	filter.size_flags_horizontal = SIZE_EXPAND_FILL
+	filter.custom_minimum_size.y = 34
+	UI.button(filter, UI.TILE, UI.MINT)
+	for caption in ["Wszystko", "Biurka", "Sprzęt", "Dekoracje", "Magazyn firmy"]:
+		filter.add_item(caption)
+	for item in CatalogManager.furniture_list:
+		if item.category == "Rooms" and not groups.has(item.group):
+			groups.append(item.group)
+			filter.add_item(item.group)
+	filter.item_selected.connect(func(i): filter_category(groups[i]))
 	refresh_catalog()
 	_position_catalog()
 	ScamManager.economy.changed.connect(_balance_changed)
@@ -49,11 +57,13 @@ func refresh_catalog() -> void:
 	for child in furniture_list.get_children():
 		furniture_list.remove_child(child)
 		child.queue_free()
-	for b in categories.get_children():
-		var selected: bool = b.name == selected_category
-		UI.button(b, UI.MINT if selected else UI.TILE, UI.DEEP if selected else UI.MUTED, 12)
+	filter.selected = groups.find(selected_category)
+	column.get_node("ScrollContainer").scroll_vertical = 0
 	for furniture in CatalogManager.furniture_list:
-		if selected_category != "All" and furniture.category != selected_category:
+		if selected_category == "Stock":
+			if not furniture.stored(ScamManager.economy.company):
+				continue
+		elif selected_category not in ["All", furniture.category, furniture.group]:
 			continue
 		var card = furniture_card_scene.instantiate()
 		card.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -67,9 +77,13 @@ func refresh_selection() -> void:
 		card.show_selection(card.furniture_data == CatalogManager.selected_furniture)
 	var selected: FurnitureData = CatalogManager.selected_furniture
 	var info: Label = column.get_node("Info")
-	if not selected:
+	if selected_category == "Stock" and furniture_list.get_child_count() == 0:
+		info.text = "Regał → PPM na meblu → Schowaj"
+	elif not selected:
 		info.text = "Wybierz mebel, a potem pole."
+	elif selected.stored(ScamManager.economy.company):
+		info.text = tr("W magazynie  %d") % selected.stored(ScamManager.economy.company)
 	elif selected.price > ScamManager.money:
-		info.text = "Brakuje $%d do zakupu" % (selected.price - ScamManager.money)
+		info.text = tr("Brakuje %d zł do zakupu") % (selected.price - ScamManager.money)
 	else:
-		info.text = "Po zakupie zostanie $%d" % (ScamManager.money - selected.price)
+		info.text = tr("Po zakupie zostanie %d zł") % (ScamManager.money - selected.price)

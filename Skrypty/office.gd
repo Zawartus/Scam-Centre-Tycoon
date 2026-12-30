@@ -14,7 +14,25 @@ var preview_cell: Control
 var preview_item: Sprite2D
 
 
+var frame := -1
+var light := 0.0
+var site := 0
+var seconds := 0.0
+var rain := false
+var patrol := false
+
+
 func _process(_delta: float) -> void:
+	var book = get_parent().book
+	seconds = book.elapsed
+	var current := floori(seconds * 8.0)
+	if frame != current:
+		frame = current
+		site = book.company.site
+		patrol = book.heat >= 50
+		rain = book.day % 3 == 2
+		light = smoothstep(97.0,137.0,seconds) * (1.0 - smoothstep(166.0,180.0,seconds))
+		queue_redraw()
 	if not grid.is_visible_in_tree():
 		return
 	var game = get_parent()
@@ -30,72 +48,77 @@ func _draw() -> void:
 	var b := tr * Vector2(grid.size.x, 0)
 	var c := tr * grid.size
 	var d := tr * Vector2(0, grid.size.y)
-	for i in range(7, 0, -1):
-		var shadow := PackedVector2Array([a, b, c, d])
-		draw_colored_polygon(Transform2D(0, Vector2(0, 30 + 4 * i)) * shadow, Color("10162928"))
-	_edge(d, c, Color("9b6855"))
-	_edge(c, b, Color("744f4a"))
+	_edge(d,c,Color("584e69"))
+	_edge(c,b,Color("6d617e"))
 	draw_set_transform_matrix(tr)
 	_floor()
+	if site == 1:
+		draw_rect(Rect2(Vector2.ZERO,grid.size),Color("998cce25"))
+	if site >= 2:
+		var base := Color(["","","829eaa","526080","dfd2b9"][site])
+		for y in grid.columns:
+			for x in grid.columns:
+				var pos := Vector2(x,y) * 83
+				var shade := base.lightened(0.06) if (x+y)%2 else base
+				draw_rect(Rect2(pos,Vector2(82,82)),shade)
+				if site == 4:
+					draw_line(pos+Vector2(8,3),pos+Vector2(55,80),Color("f1e4ce"),2)
+				if site == 3:
+					draw_rect(Rect2(pos+Vector2(3,3),Vector2(76,76)),Color("687491"),false,1)
+	if site == 4:
+		draw_rect(Rect2(Vector2(24,24),grid.size-Vector2(48,48)),Color("aa8148"),false,5)
+	draw_rect(Rect2(Vector2.ZERO,grid.size),Color("0c1a4a",light * 0.54))
+	for lamp in get_parent().book.company.furniture.get("lamp",[]):
+		var pos: Vector2 = tr.affine_inverse() * get_parent()._committed_position(lamp)
+		for j in 4:
+			draw_circle(pos,40.0+25*j,Color("ffcd68",light*0.14))
 	# Ściany mają pionową oś Y i wspólną krawędź z podłogą.
 	var left := Transform2D((a - d) / 592.0, DOWN, d)
 	var right := Transform2D((b - a) / 592.0, DOWN, a)
 	draw_set_transform_matrix(left)
 	_wall(true)
-	_window(46, 1)
-	_window(314, 3)
-	_clock(286, -106)
+	if site > 0 or patrol or rain:
+		_window(46,1)
+	if site > 0:
+		_window(314,3)
+		_clock(286,-106)
 	draw_set_transform_matrix(right)
 	_wall(false)
-	_pinboard(52)
-	_door(374)
-	_vent(492)
+	if site == 1:
+		_pinboard(52)
+	elif site > 1:
+		_window(60,4)
+	if site > 0:
+		_door(374)
+		_vent(492)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	for point in [a, b, d]:
-		draw_line(point + Vector2.UP * 165, point, Color("344053"), 4)
-		draw_line(point + Vector2(2, -162), point + Vector2(2, -4), Color("bdd5cb"), 2)
+		draw_line(point + Vector2.UP * 165, point, Color("716580"), 4)
+		draw_line(point + Vector2(2, -162), point + Vector2(2, -4), Color("ccc4dc"), 2)
 
 
 func _edge(p: Vector2, q: Vector2, tint: Color) -> void:
-	var depth := Vector2(0, 29)
+	var depth := Vector2(0, 10)
 	draw_colored_polygon(PackedVector2Array([p, q, q + depth, p + depth]), tint)
-	draw_line(p + depth, q + depth, INK, 5)
-	draw_line(p + DOWN * 20, q + DOWN * 20, Color("432f40"), 6)
-	draw_line(p + DOWN * 9, q + DOWN * 9, Color("613e41"), 2)
-	for i in 9:
-		var s := p.lerp(q, i / 8.0)
-		draw_line(s, s + depth * 0.62, Color("503843"), 2)
+	draw_line(p, q, Color("b0a7c3"), 3)
+	draw_line(p + depth, q + depth, INK, 3)
 
 
 func _floor() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 789
-	var palette := ["edbd88", "e9b883", "eab985", "efc491", "e6b07f", "f1c48e"]
-	draw_rect(Rect2(Vector2.ZERO, grid.size), Color("bd8867"))
-	for row in 24:
-		var y := grid.size.y * row / 24.0
-		var h := grid.size.y / 24.0
-		var start := -float((row * 73) % 165)
-		while start < grid.size.x:
-			var x := maxf(start, 0.0)
-			var width := minf(start + 166, grid.size.x) - x
-			if width > 1:
-				draw_rect(Rect2(x, y, width - 1, h - 1), Color(palette[rng.randi_range(0, 5)]))
-				draw_rect(Rect2(x, y, width - 1, 1.5), Color("ffe6ad"))
-				for n in 3:
-					var gx := rng.randf_range(x, x + width * 0.65)
-					var gy := rng.randf_range(y + 5, y + h - 4)
-					draw_rect(Rect2(gx, gy, minf(width * 0.25, 30), 1.7), Color("ad675128"))
-			start += 166
+	draw_rect(Rect2(Vector2.ZERO,grid.size),Color("a69db5"))
+	for i in grid.columns * grid.columns * 2:
+		var x := rng.randi_range(16,int(grid.size.x)-16)
+		var y := rng.randi_range(16,int(grid.size.y)-16)
+		var tone := Color("9289a2") if i%3 else Color("b9b1c6")
+		draw_rect(Rect2(x,y,5,3),tone)
+		if i%4 == 0:
+			draw_rect(Rect2(x-2,y+3,3,5),tone)
+			draw_rect(Rect2(x+5,y-2,3,3),tone)
 	for i in 4:
-		draw_rect(Rect2(0,0, grid.size.x, 7 + 7*i), Color("60354414"))
-		draw_rect(Rect2(0,0, 7 + 7*i, grid.size.y), Color("60354414"))
-	# Światło z okien, z przerwami w miejscu ram.
-	for x in [55, 350]:
-		for i in 3:
-			draw_rect(Rect2(25, x + 73*i, 165, 65), Color("ffedaf3a"))
-			draw_rect(Rect2(191, x + 73*i, 48, 65), Color("ffefb52a"))
-	draw_rect(Rect2(Vector2.ZERO, grid.size), Color("8f5749"), false, 4)
+		draw_rect(Rect2(0,0, grid.size.x, 6 + 7*i), Color("52415f1b"))
+		draw_rect(Rect2(0,0, 6 + 7*i, grid.size.y), Color("52415f1b"))
 	if grid.is_visible_in_tree():
 		draw_rect(Rect2(Vector2.ZERO, grid.size), Color("1b405982"))
 		var pitch: float = grid.cellWidth + float(grid.borderSize)
@@ -117,8 +140,23 @@ func _box(x: float, y: float, w: float, h: float, col: String) -> void:
 
 
 func _wall(light: bool) -> void:
+	if site == 0:
+		_box(-2,-166,596,169,"716981")
+		_box(0,-163,592,154,"c4bdd0" if light else "bdb5c8")
+		_box(0,-163,592,10,"e8e4f2")
+		_box(0,-153,592,9,"d8d2e4")
+		_box(0,-144,592,20,"ccc6d7")
+		_box(0,-24,592,8,"b1a8bf")
+		_box(0,-16,592,12,"9d94ab")
+		for xy in [Vector2(70,-68),Vector2(268,-104),Vector2(455,-55),Vector2(541,-104)]:
+			var x: float = xy.x if light else 586-xy.x
+			_box(x,xy.y,18,4,"a39bb1")
+			_box(x+4,xy.y-5,9,5,"a39bb1")
+			_box(x,xy.y+4,16,3,"dfd9e8")
+		return
 	_box(-3,-166,598,170,"28293c")
-	_box(0,-158,592,154,"a6c5b7" if light else "83a9a7")
+	var tone := Color(["a6c5b7","e9b698","98c7dc","9e97c6","e3d1a3"][site])
+	draw_rect(Rect2(0,-158,592,154),tone if light else tone.darkened(0.18))
 	for i in range(0,592,16):
 		_box(i,-158,2,114,"42717421")
 	_box(0,-164,592,8,"f3ddae")
@@ -147,13 +185,14 @@ func _window(x: int, variation: int) -> void:
 		_box(cx,-110-j*5,35,3,"e9fcff")
 		_box(cx+9,-114-j*5,16,5,"e9fcff")
 	for i in 10:
-		var bh := (13*i + 7*variation)%29 + 10
+		var bh := (13*i + 7*variation+11*site)%29 + 10 + site*5
 		_box(x+9+19*i,-54-bh,19,bh,"7395b2")
 		if i%3==0:
 			_box(x+13+19*i,-63-bh,4,10,"7395b2")
 		for j in range(6,bh,10):
 			_box(x+12+19*i,-54-j,4,4,"ffedc8")
 			_box(x+20+19*i,-54-j,4,4,"bddde5")
+	_street(x,variation)
 	for i in [68,133]:
 		_box(x+i,-128,7,78,"5a7784")
 		_box(x+i,-128,5,78,"ffefc7")
@@ -209,6 +248,37 @@ func _clock(x: int, y: int) -> void:
 	for i in 12:
 		var u := Vector2.from_angle(i * TAU / 12)
 		draw_line(p+u*14,p+u*17,INK,2)
-	draw_line(p, p+Vector2(-7,-5),INK,3)
-	draw_line(p, p+Vector2(7,-11),INK,3)
+	draw_line(p, p+Vector2.UP.rotated(seconds * TAU / 90.0)*10,INK,3)
+	draw_line(p, p+Vector2.UP.rotated(seconds * TAU / 7.5)*15,INK,3)
 	draw_circle(p,3,Color("de6253"))
+
+
+func _street(x: int, variation: int) -> void:
+	var dusk := sin(PI * light)
+	draw_rect(Rect2(x+8,-129,192,76), Color("ff884e",0.48*dusk))
+	draw_rect(Rect2(x+8,-129,192,76), Color("17204a",0.79*light))
+	if light > 0.5:
+		for i in 12:
+			_box(x+12+(i*47)%180,-125+(i*13)%31,2,2,"fff1b1")
+		draw_circle(Vector2(x+151,-113),8,Color("fff1c8"))
+	_box(x+8,-70,192,18,"425163")
+	for i in 8:
+		_box(x+12+i*23,-60,10,1,"fff1c8")
+	var car := x + 12 + int(fmod(seconds*32+variation*40,160))
+	_box(car,-64,23,7,"e2a35a")
+	_box(car+5,-68,12,4,"abdded")
+	_box(car+21,-63,3,2,"ffeb80")
+	if patrol and variation == 1:
+		_box(x+87,-65,36,9,"dde7ff")
+		_box(x+92,-71,24,7,"406792")
+		_box(x+88,-63,34,3,"235eab")
+		for dx in [91,110]:
+			_box(x+dx,-58,7,5,"21263b")
+		var flash := "ff544c" if frame%4 < 2 else "70cfff"
+		_box(x+99,-74,10,4,flash)
+		draw_circle(Vector2(x+104,-73),11,Color(flash,0.28))
+	if rain:
+		draw_rect(Rect2(x+8,-129,192,76),Color("35508952"))
+		for i in 36:
+			var p := Vector2(x+12+(i*47)%185,-129+fmod(i*13+seconds*90,68))
+			draw_line(p,p+Vector2(-2,6),Color("d3f5ffab"),1.4)

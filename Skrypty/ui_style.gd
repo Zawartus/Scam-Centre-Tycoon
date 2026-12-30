@@ -1,10 +1,10 @@
 extends RefCounted
 
-const NAVY := Color("162136")
-const DEEP := Color("10192a")
-const PANEL := Color("202e46")
-const TILE := Color("2a3c55")
-const EDGE := Color("435875")
+const NAVY := Color("142847")
+const DEEP := Color("0b1831")
+const PANEL := Color("233e65")
+const TILE := Color("305589")
+const EDGE := Color("5079af")
 const TEXT := Color("f5f4e9")
 const MUTED := Color("b4c6d9")
 const MINT := Color("78e1be")
@@ -16,7 +16,7 @@ const PAPER := Color("fbf6e8")
 static func box(fill: Color, edge: Color = Color.TRANSPARENT, radius := 6, line := 1) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = fill
-	style.set_corner_radius_all(radius)
+	style.set_corner_radius_all(mini(3,radius))
 	style.anti_aliasing = false
 	style.border_color = edge
 	if edge.a > 0:

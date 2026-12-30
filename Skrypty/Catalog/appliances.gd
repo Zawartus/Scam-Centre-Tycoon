@@ -55,6 +55,7 @@ func make(lamp: bool) -> FurnitureData:
 		data.furniture_name = "Lampa stojąca"
 		data.price = 90
 		data.light_range = 2
+		data.use = "lamp"
 		data.description = "Oświetla biurka do 2 pól w każdym kierunku. Przy oknach wystarcza światło dzienne."
 	else:
 		_cooler()

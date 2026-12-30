@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://Sceny/Test.tscn" id="1_game"]
+
+[node name="OfficeGame" instance=ExtResource("1_game")]
+start_menu = true

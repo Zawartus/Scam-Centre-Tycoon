@@ -18,6 +18,9 @@ var distance := 0.0
 var seated := false
 var on_break := false
 var cleaner := false
+var chief := false
+var activity := ""
+var revision := -1
 var sweeping := false
 var skin: Color
 var hair: Color
@@ -42,6 +45,8 @@ func _corner(point: Vector2, pitch: Vector2, extent: Vector2) -> Vector2:
 
 
 func plan(layout: Transform2D, pitch: Vector2, extent: Vector2, goal: Vector2, desk: bool, flip: bool, snap: bool) -> void:
+	var life = get_parent().get_parent().life
+	revision = life.layout_revision
 	destination = goal
 	to_desk = desk
 	mirrored = flip
@@ -51,6 +56,16 @@ func plan(layout: Transform2D, pitch: Vector2, extent: Vector2, goal: Vector2, d
 		feet = goal
 		return
 	var inverse := layout.affine_inverse()
+	if not life.walls.is_empty():
+		var a := Vector2i(((inverse * feet) / pitch).floor()).clamp(Vector2i.ZERO, life.routes.region.size - Vector2i.ONE)
+		var b := Vector2i(((inverse * goal) / pitch).floor()).clamp(Vector2i.ZERO, life.routes.region.size - Vector2i.ONE)
+		if a != b and not life.routes.is_point_solid(a) and not life.routes.is_point_solid(b):
+			var steps: Array[Vector2i] = life.routes.get_id_path(a,b)
+			if not steps.is_empty():
+				for tile in steps.slice(1, steps.size() - 1):
+					path.append(layout * ((Vector2(tile) + Vector2(0.82,0.82)) * pitch))
+				path.append(goal)
+				return
 	var start := _corner(inverse * feet, pitch, extent)
 	var finish := _corner(inverse * goal, pitch, extent)
 	var turn := Vector2(finish.x, start.y)
@@ -151,7 +166,11 @@ func _draw() -> void:
 			_r(x + shift, base - 5, 5, 8, INK)
 			_r(x + shift + 1, base - 4, 3, 3, jacket)
 			_r(x + shift + 1, base - 1, 3, 3, skin)
-		if not walk and on_break:
+		if not walk and activity == "food":
+			var bite := roundi(sin(clock * 5) * 3)
+			_r(3, base - 8 + bite, 10, 5, Color("f5c177"))
+			_r(3, base - 6 + bite, 10, 1, Color("649947"))
+		elif not walk and activity == "drink":
 			_r(4, base - 5, 7, 6, INK)
 			_r(5, base - 4, 5, 4, WHITE)
 			_r(5, base - 4, 5, 1, Color("9b5840"))
@@ -169,6 +188,14 @@ func _draw() -> void:
 			_r(mop - 4 + 2 * i, 0, 1, 2, WHITE)
 		_r(mop - 1, base, 4, 3, skin)
 	_head(base - 18 + (bob if seated else 0))
+	if chief:
+		_r(-2,base-9,3,7,Color("ffcd69"))
+		_r(-4,base-28,10,2,Color("ffcd69"))
+	if activity == "talk" and not walk:
+		_r(5,-40,15,8,WHITE)
+		_r(7,-32,3,2,WHITE)
+		for j in 3:
+			_r(8+j*4,-36+sin(clock*6+j),2,2,INK)
 
 
 func _head(y: int) -> void:

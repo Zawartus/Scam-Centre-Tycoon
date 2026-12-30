@@ -87,7 +87,7 @@ func setup(scene, ledger: Economy) -> void:
 
 func _remember_incident(worker: WorkerData, lost_morale: int, gain: int) -> void:
 	if book.blocked() and gain > 0:
-		incident = "Wpadka    •    %s    /    Morale −%d" % [worker.employee_name, lost_morale]
+		incident = tr("Wpadka    •    %s    /    Morale −%d") % [worker.employee_name, lost_morale]
 
 
 func _sync() -> void:
@@ -113,18 +113,18 @@ func _show_mail() -> void:
 	icon.texture = UI.icon("mail", UI.GOLD, 3)
 	heading.text = "SKRZYNKA ODBIORCZA    /    1 NOWA"
 	badge.text = "POLICJA    100 / 100"
-	sender.text = "Od   Nieznany nadawca      •      Dzień %d" % book.day
+	sender.text = tr("Od   Nieznany nadawca      •      Dzień %d") % book.day
 	if not incident.is_empty():
 		sender.text += "      •      " + incident
 	subject.text = "Ostatnia szansa"
-	body.text = "Mamy już dość dowodów, żeby zamknąć twoje biuro. Zapłać mi %s, a sprawa ucichnie. Jeśli odmówisz, trafisz za kratki." % Finance.dollars(Economy.BRIBE)
-	balance.text = "Saldo    %s       /       Żądana kwota    %s" % [Finance.dollars(book.balance), Finance.dollars(Economy.BRIBE)]
-	detail.text = "Zapłata obniży zainteresowanie policji do %d%%. Czas w biurze jest zatrzymany." % Economy.HEAT_RESET
-	accept.disabled = book.balance < Economy.BRIBE
+	body.text = tr("Mamy już dość dowodów, żeby zamknąć twoje biuro. Zapłać mi %s, a sprawa ucichnie. Jeśli odmówisz, trafisz za kratki.") % Finance.dollars(book.bribe())
+	balance.text = tr("Saldo    %s       /       Żądana kwota    %s") % [Finance.dollars(book.balance), Finance.dollars(book.bribe())]
+	detail.text = tr("Zapłata obniży zainteresowanie policji do %d%%. Czas w biurze jest zatrzymany.") % Economy.HEAT_RESET
+	accept.disabled = book.balance < book.bribe()
 	if accept.disabled:
-		detail.text = "Brakuje %s. Nie masz środków na łapówkę." % Finance.dollars(Economy.BRIBE - book.balance)
+		detail.text = tr("Brakuje %s. Nie masz środków na łapówkę.") % Finance.dollars(book.bribe() - book.balance)
 	detail.add_theme_color_override("font_color", RED if accept.disabled else UI.MUTED)
-	accept.text = "Przekup    •    %s" % Finance.dollars(Economy.BRIBE)
+	accept.text = tr("Przekup    •    %s") % Finance.dollars(book.bribe())
 	decline.text = "Odmów i idź do więzienia"
 	UI.button(accept, UI.GOLD, UI.DEEP, 16)
 	UI.button(decline, Color("472d3c"), RED, 15)
@@ -137,11 +137,17 @@ func _show_prison() -> void:
 	icon.texture = UI.icon("bars", RED, 3)
 	heading.text = "KONIEC GRY"
 	badge.text = "WYROK    /    WIĘZIENIE"
-	sender.text = "Akta sprawy      •      Dzień %d" % book.day
+	sender.text = tr("Akta sprawy      •      Dzień %d") % book.day
 	subject.text = "Trafiasz za kratki"
 	body.text = "Policja zamknęła biuro. Pracownicy rozeszli się do domów, a ty resztę dnia spędzisz w celi. Ta rozgrywka dobiegła końca."
-	balance.text = "Poziom biura   %d     •     Zespół   %d     •     Saldo   %s" % [
+	balance.text = tr("Poziom biura   %d     •     Zespół   %d     •     Saldo   %s") % [
 		book.office_level(), WorkerManager.employees.size(), Finance.dollars(book.balance)]
+	var story = book.campaign.story
+	var index: int = story.chief_case()
+	if index>=0:
+		subject.text = tr(story.verdict(book.campaign.score(book)))+"   /   "+tr("Więzienie")
+		body.text = story.FILES[index][1]+"   •   "+tr(story.FILES[index][2])
+		balance.text = tr("Straty %d zł    •    Chaos %d    •    Wynik %d") % [story.total(),story.chaos,book.campaign.score(book)]
 	accept.disabled = not game.storage.exists()
 	detail.text = "Brak zapisu. Możesz zacząć nową grę." if accept.disabled else "Poprzedni zapis pozostał na dysku."
 	detail.add_theme_color_override("font_color", UI.MUTED)
@@ -156,7 +162,7 @@ func _accept() -> void:
 		return
 	if not ending:
 		if book.pay_bribe():
-			game.toolbar.notify_player("Zapłacono %s    •    Policja %d/100" % [Finance.dollars(Economy.BRIBE), book.heat])
+			game.toolbar.notify_player(tr("Zapłacono %s    •    Policja %d/100") % [Finance.dollars(book.bribe()), book.heat])
 		return
 	game.toolbar.loading = true
 	var result: Error = game.storage.load_office(game)

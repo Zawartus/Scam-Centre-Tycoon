@@ -5,13 +5,13 @@ signal changed
 signal point_earned
 signal ranks_changed
 
-const START := 2
-const PER_POINT := 120
+const START := 1
+const PER_POINT := 2100
 const LIMITS := [5, 3, 1, 1, 5, 2, 1]
 const REQUIRES := [[], [0], [1], [2, 6], [], [4], [5]]
 const TITLES := ["Szkolenia", "Skupienie", "Pełne obroty", "Zgrany zespół",
 	"Ergonomia", "Dobry sen", "Strefa relaksu"]
-const EFFECTS := ["+4% przychodu", "+$1 co 5 s od 60 energii", "+15% w sprincie",
+const EFFECTS := ["+4% przychodu", "+1 zł co 5 s od 60 energii", "+15% w sprincie",
 	"+15% od 70 komfortu", "+3 komfortu przy biurku", "+4 na nocnej przerwie", "+3 energii na przerwie"]
 
 var ranks: Array[int] = [0, 0, 0, 0, 0, 0, 0]

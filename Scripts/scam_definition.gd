@@ -11,6 +11,14 @@ extends Resource
 @export var steps: Array[ScamStep] = []
 
 @export_group("Pieniądze i ryzyko")
+var pressure := 0
+var persuasion := 0
+
+
+func qualifies(person: WorkerData) -> bool:
+	return person.praca_pod_presja >= pressure and person.sila_perswazji >= persuasion
+
+
 @export var base_payout: int = 1000
 ## Przy takim podejrzeniu klient zgłasza na policję na pewno (i scam kończy się od razu).
 @export var max_suspicion: int = 100

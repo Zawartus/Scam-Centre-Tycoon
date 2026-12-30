@@ -83,7 +83,7 @@ func _change(index: int, delta: int) -> void:
 
 
 func _text(at: Vector2, value: String, px: int, ink: Color, width := -1.0) -> void:
-	draw_string(ThemeDB.fallback_font, at, value, HORIZONTAL_ALIGNMENT_LEFT, width, px, ink)
+	draw_string(ThemeDB.fallback_font, at, tr(value), HORIZONTAL_ALIGNMENT_LEFT, width, px, ink)
 
 
 func _draw() -> void:
@@ -93,7 +93,7 @@ func _draw() -> void:
 	_text(Vector2(36, 54), "Rozwój biura", 28, UI.TEXT)
 	_text(Vector2(252, 51), "Każdy poziom kosztuje 1 punkt.", 15, UI.MUTED)
 	draw_style_box(UI.box(Color("294c50")), Rect2(737, 25, 187, 38))
-	_text(Vector2(751, 50), "Wolne punkty:  %d" % progress.available(), 16, UI.MINT)
+	_text(Vector2(751, 50), tr("Wolne punkty:  %d") % progress.available(), 16, UI.MINT)
 	draw_line(Vector2(36, 85), Vector2(1064, 85), UI.TILE, 2)
 	_text(Vector2(36, 120), "01     WYDAJNOŚĆ", 14, UI.MINT)
 	_text(Vector2(36, 310), "02     WARUNKI PRACY", 14, UI.GOLD)
@@ -114,7 +114,7 @@ func _draw() -> void:
 	draw_line(Vector2(36, 477), Vector2(1064, 477), UI.TILE, 2)
 	var completed := progress.work >= (Progress.capacity() - Progress.START) * Progress.PER_POINT
 	var fraction := Progress.PER_POINT if completed else progress.work % Progress.PER_POINT
-	var caption := "Wszystkie punkty zdobyte" if completed else "Praca zespołu do punktu    %d / %d s" % [fraction, Progress.PER_POINT]
+	var caption := "Wszystkie punkty zdobyte" if completed else tr("Praca zespołu do punktu    %d / %d s") % [fraction, Progress.PER_POINT]
 	_text(Vector2(36, 508), caption, 14, UI.TEXT)
 	draw_style_box(UI.box(UI.TILE), Rect2(36, 522, 380, 7))
 	if fraction > 0:
