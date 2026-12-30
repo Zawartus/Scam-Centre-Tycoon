@@ -45,6 +45,22 @@ func _practice() -> void:
 		sila_perswazji = mini(100, sila_perswazji + [0, 2, 1][specialty])
 
 
+# Temperament opisuje zachowanie. Nie wpływa na XP ani na zużycie energii.
+enum Temperament { SOCIAL, CALM, LIVELY }
+const TRAITS := ["Gaduła", "Oaza spokoju", "Wulkan energii"]
+const TRAIT_HINTS := [
+	"Chętnie odpoczywa blisko innych na przerwie i zaczyna rozmowy.",
+	"Najchętniej odpoczywa przy roślinach. Odpowiada na zagadnięcie.",
+	"Żwawiej pisze i częściej się przeciąga. Czasem zaczyna rozmowę."
+]
+@export var temperament := Temperament.SOCIAL
+
+
+# Taki sam wybór dla nowych osób i starszych zapisów, niezależnie od portretu.
+static func default_temperament(id: int) -> Temperament:
+	return posmod(id - 1, TRAITS.size()) as Temperament
+
+
 # Potrzeby
 @export_range(0, 100) var komfort: float = 0.0
 @export_range(0, 100) var energy: float = 100.0
@@ -55,6 +71,19 @@ func _practice() -> void:
 # Praca
 @export var is_hired: bool = false
 @export var workplace_id: int = -1
+
+# Przerwa automatyczna zachowuje przydział. Przerwa ręczna go usuwa.
+const BREAK_ENERGY := 20.0
+const RESUME_ENERGY := 80.0
+var auto_breaks_enabled := true
+var on_auto_break := false
+# Numer w kolejce jest wyliczany z aktualnego układu biura. 1 oznacza obsługę.
+var coffee_place := 0
+
+
+func is_working() -> bool:
+	return has_workplace() and not on_auto_break
+
 
 func has_workplace() -> bool:
 	return workplace_id >= 0

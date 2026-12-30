@@ -5,6 +5,8 @@ const Hint = preload("res://Grid/grid_cell.gd").Hint
 const UI = preload("res://Skrypty/ui_style.gd")
 const Shadow = preload("res://Skrypty/contact_shadow.gd")
 var storage := OfficeSave.new()
+var sfx := preload("res://Skrypty/office_audio.gd").new()
+var walks := preload("res://Skrypty/Workers/office_walks.gd").new()
 @onready var toolbar = $HUD/Toolbar
 @onready var picker = $HUD/DeskPicker
 @onready var camera = $Camera/Camera2D
@@ -56,14 +58,20 @@ func _ready() -> void:
 	workers.hide()
 	catalog.hide()
 	_sync_workplace_capacity()
+	add_child(walks)
+	walks.setup(self)
+	workers.locate_requested.connect(walks.locate)
 	WorkerManager.employees_changed.connect(_on_employees_changed)
 	workers.break_requested.connect(_on_break_requested)
+	workers.auto_breaks_toggled.connect(_set_auto_breaks)
 	workers.assignment_requested.connect(_begin_assignment)
 	picker.canceled.connect(_set_views.bind(false, true))
 	picker.chosen.connect(_choose_desk)
 	$WorkerStatsTimer.timeout.connect(update_worker_stats)
 	furniture_menu.id_pressed.connect(_on_furniture_menu_pressed)
 	furniture_menu.popup_hide.connect(_release_menu, CONNECT_DEFERRED)
+	add_child(sfx)
+	sfx.setup(self)
 	toolbar.setup(self)
 	workers.close_requested.connect(_set_views.bind(false, false))
 	catalog.close_requested.connect(_set_views.bind(false, false))
@@ -96,9 +104,15 @@ func cancel_placement() -> void:
 	targetCell = null
 	objectCells = []
 	isValid = false
+	toolbar.refresh()
 
 
-func _set_views(build_open: bool, workers_open: bool) -> void:
+func _set_views(build_open: bool, workers_open: bool, with_sound := true) -> void:
+	if with_sound and (picker.visible or catalog.visible != build_open or workers.visible != workers_open):
+		if workers_open:
+			sfx.play(&"paper")
+		else:
+			sfx.play(&"open" if build_open else &"close")
 	if picker.visible:
 		picker.close()
 	if not build_open and not can_open_build_view:
@@ -138,9 +152,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		_set_views(false, false)
 	elif event.is_action_pressed("R_Key") and object and not can_open_build_view:
 		set_facing(object, not object.flip_h)
+		sfx.play(&"key")
 
 
 func _on_furniture_selected() -> void:
+	if CatalogManager.selected_furniture:
+		sfx.play(&"click")
 	if object:
 		cancel_placement()
 	catalog.refresh_selection()
@@ -151,9 +168,12 @@ func _on_grid_gui_input(event: InputEvent) -> void:
 	if can_open_build_view or not event is InputEventMouse:
 		return
 	if picker.visible:
-		if event.is_action_pressed("LeftMouse"):
+		var point: Vector2 = grid.get_global_transform_with_canvas() * event.position
+		if event is InputEventMouseMotion:
+			picker.preview(_furniture_at(point))
+		elif event.is_action_pressed("LeftMouse"):
 			grid.accept_event()
-			_choose_desk(_furniture_at(grid.get_global_transform_with_canvas() * event.position))
+			_choose_desk(_furniture_at(point))
 		elif event.is_action_pressed("RightMouse"):
 			grid.accept_event()
 			_set_views(false, true)
@@ -193,8 +213,11 @@ func _on_grid_gui_input(event: InputEvent) -> void:
 		object.modulate = Color(1, 1, 1, 0.78) if isValid else Color(1, 0.47, 0.47, 0.76)
 		toolbar.refresh()
 
-	if clicked and not starting and isValid:
-		_place_placement(objectCells)
+	if clicked and not starting:
+		if isValid:
+			_place_placement(objectCells)
+		else:
+			sfx.play(&"blocked")
 
 
 func _clear_target() -> void:
@@ -342,8 +365,9 @@ func _place_placement(cells: Array) -> void:
 	isValid = false
 	targetCell = null
 	objectCells = []
-	_refresh_comfort()
+	_layout_changed()
 	toolbar.refresh()
+	sfx.play(&"place")
 
 
 func _furniture_at(point: Vector2) -> Sprite2D:
@@ -373,6 +397,7 @@ func open_furniture_menu(point: Vector2) -> void:
 	refresh_furniture_menu()
 	furniture_menu.position = Vector2i(point)
 	furniture_menu.popup()
+	sfx.play(&"click")
 
 
 func _release_menu() -> void:
@@ -416,12 +441,14 @@ func _choose_desk(desk: Sprite2D) -> void:
 		return
 	if not _is_workplace(desk) or not placed_furniture.has(desk):
 		picker.inform("Wybierz oznaczone biurko.")
+		sfx.play(&"blocked")
 		return
 	if desk.has_worker():
 		picker.inform("To biurko jest już zajęte.")
+		sfx.play(&"blocked")
 		return
 	if assign_employee(candidate, desk):
-		_set_views(false, true)
+		_set_views(false, true, false)
 
 
 # PPM i karta korzystają z identycznych zabezpieczeń.
@@ -431,8 +458,27 @@ func assign_employee(worker: WorkerData, desk = selected_object) -> bool:
 	if not WorkerManager.employees.has(worker) or worker.has_workplace():
 		return false
 	desk.assign_worker(worker)
+	walks.return_to(worker, desk)
 	_refresh_comfort(true)
+	sfx.play(&"key")
 	return true
+
+
+func _set_auto_breaks(worker: WorkerData, enabled: bool) -> void:
+	if not WorkerManager.employees.has(worker):
+		return
+	if worker.auto_breaks_enabled != enabled:
+		sfx.play(&"click")
+	worker.auto_breaks_enabled = enabled
+	if worker.on_auto_break and not enabled:
+		_resume_work(worker, get_worker_workplace(worker))
+	WorkerManager.notify_stats_changed()
+
+
+func _resume_work(worker: WorkerData, desk: Sprite2D) -> void:
+	worker.on_auto_break = false
+	if desk:
+		walks.return_to(worker, desk)
 
 
 func _on_break_requested(worker: WorkerData) -> void:
@@ -443,8 +489,11 @@ func _on_break_requested(worker: WorkerData) -> void:
 func unassign_employee(workplace = selected_object) -> void:
 	if not _is_workplace(workplace) or not workplace.has_worker():
 		return
+	var worker: WorkerData = workplace.assigned_worker
 	workplace.unassign_worker()
+	walks.depart(worker, workplace)
 	_refresh_comfort(true)
+	sfx.play(&"close")
 
 
 func _on_furniture_menu_pressed(id: int) -> void:
@@ -456,6 +505,8 @@ func _on_furniture_menu_pressed(id: int) -> void:
 			move_furniture(selected_object)
 		1:
 			set_facing(selected_object, not selected_object.flip_h)
+			walks.layout_changed()
+			sfx.play(&"key")
 		2:
 			remove_furniture(selected_object)
 		3:
@@ -468,6 +519,7 @@ func _on_furniture_menu_pressed(id: int) -> void:
 
 func move_furniture(furniture) -> void:
 	moving_furniture = true
+	sfx.play(&"click")
 
 	#zapisujemy stara pozycje
 	previous_position = furniture.global_position
@@ -510,8 +562,10 @@ func remove_furniture(furniture) -> void:
 
 	placed_furniture.erase(furniture)
 	_sync_workplace_capacity()
-	_refresh_comfort()
+	_layout_changed()
+	toolbar.refresh()
 	furniture.queue_free()
+	sfx.play(&"close")
 
 	selected_object = null
 	_reset_highlight()
@@ -533,10 +587,12 @@ func refresh_furniture_menu() -> void:
 		return
 
 	var desk_name := "Biurko %d" % selected_object.workplace_id
+	if walks.closed_desks().has(selected_object):
+		desk_name += " • brak dojścia"
 	if selected_object.has_worker():
 		furniture_menu.add_separator(desk_name)
 		furniture_menu.add_item(
-			"Odepnij: " + selected_object.assigned_worker.employee_name,
+			("Odłącz od biurka • " if selected_object.assigned_worker.on_auto_break else "Daj przerwę • ") + selected_object.assigned_worker.employee_name,
 			3
 		)
 	else:
@@ -577,6 +633,7 @@ func _on_employees_changed() -> void:
 			furniture.unassign_worker()
 
 			print("Employee removed from workplace!")
+	walks.sync_staff()
 	_arrange_bubbles()
 
 
@@ -635,6 +692,11 @@ func _arrange_bubbles() -> void:
 
 
 # Zmiana wyposażenia wpływa na komfort od razu, bez dodatkowego upływu czasu.
+func _layout_changed() -> void:
+	walks.layout_changed()
+	_refresh_comfort()
+
+
 func _refresh_comfort(assignment_changed := false) -> void:
 	_arrange_bubbles()
 	var changed := assignment_changed
@@ -653,5 +715,16 @@ func update_worker_stats() -> void:
 	for worker in WorkerManager.employees:
 		var workplace := get_worker_workplace(worker)
 		worker.komfort = calculate_comfort(workplace)
-		worker.advance_stats(workplace != null)
+		# Tylko ten zegar zmienia doświadczenie i energię. Próg osiągnięty
+		# podczas pracy nie dodaje drugiego kroku regeneracji w tej samej turze.
+		var can_switch := workplace != null and not moving_furniture and worker.auto_breaks_enabled
+		var needs_break := can_switch and worker.energy <= WorkerData.BREAK_ENERGY
+		worker.advance_stats(workplace != null and worker.is_working() and not needs_break)
+		if not can_switch:
+			continue
+		if worker.on_auto_break and worker.energy >= WorkerData.RESUME_ENERGY:
+			_resume_work(worker, workplace)
+		elif not worker.on_auto_break and (needs_break or worker.energy <= WorkerData.BREAK_ENERGY):
+			worker.on_auto_break = true
+			walks.depart(worker, workplace)
 	WorkerManager.notify_stats_changed()

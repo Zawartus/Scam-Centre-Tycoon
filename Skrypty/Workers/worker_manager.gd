@@ -2,6 +2,8 @@
 extends Node
 
 signal employees_changed
+signal worker_hired(worker: WorkerData)
+signal worker_fired(worker: WorkerData)
 signal worker_stats_changed
 
 # Dostępni kandydaci
@@ -79,6 +81,7 @@ func fill_missing_portraits() -> void:
 func _new_worker(job: String, salary: int) -> WorkerData:
 	var worker := WorkerData.new()
 	worker.employee_id = next_employee_id
+	worker.temperament = WorkerData.default_temperament(next_employee_id)
 	next_employee_id += 1
 	worker.job = job
 	worker.salary = salary
@@ -144,6 +147,7 @@ func hire_worker(worker: WorkerData) -> void:
 	employees.append(worker)
 	fill_missing_portraits()
 	employees_changed.emit()
+	worker_hired.emit(worker)
 
 
 func fire_worker(worker: WorkerData) -> void:
@@ -154,6 +158,7 @@ func fire_worker(worker: WorkerData) -> void:
 	worker.is_hired = false
 
 	employees_changed.emit()
+	worker_fired.emit(worker)
 
 
 func get_total_daily_salary() -> int:

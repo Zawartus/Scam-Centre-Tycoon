@@ -20,6 +20,13 @@ func assign_worker(worker: WorkerData) -> void:
 	set_facing(flip_h)
 
 
+func set_travelling(value: bool) -> void:
+	if value:
+		_seated.stop()
+	elif assigned_worker:
+		_seated.start(assigned_worker)
+
+
 func set_facing(mirrored: bool) -> void:
 	flip_h = mirrored
 	if not _seated:
@@ -37,12 +44,13 @@ func set_compact_bubble(enabled: bool) -> void:
 
 
 func hits_employee(local: Vector2) -> bool:
-	return has_worker() and _seated != null and _seated.is_pixel_opaque(_seated.transform.affine_inverse() * local)
+	return has_worker() and _seated != null and _seated.visible and _seated.is_pixel_opaque(_seated.transform.affine_inverse() * local)
 
 
 func unassign_worker() -> void:
 	if assigned_worker != null:
 		assigned_worker.workplace_id = -1
+		assigned_worker.on_auto_break = false
 	assigned_worker = null
 	if _seated:
 		_seated.stop()

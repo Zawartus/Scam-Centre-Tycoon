@@ -1,5 +1,202 @@
 # Scam Center Tycoon — stan projektu i plan testów
 
+## Etap 16 — efekty dźwiękowe i odgłosy biura • 30.12.2026
+
+### Co słychać w grze
+
+W **zębatce → Sterowanie i dźwięk** są dwa suwaki. **Efekty** (domyślnie 80%) obejmują krótkie dźwięki z obu scen. **Tło biura** (70%) reguluje gwar i klawiatury. Wartość 0% wycisza daną grupę. Po puszczeniu pierwszego suwaka można usłyszeć próbkę. Ustawienia zapisują się po zamknięciu okna w `user://sct_audio.cfg`, niezależnie od zapisu rozgrywki v1.
+
+| Zdarzenie | Dźwięk |
+| --- | --- |
+| Budowa, pasek, wybór kategorii i mebla, PPM | Krótkie efekty otwarcia, zamknięcia i wyboru |
+| Odbicie, postawienie, przeniesienie i usunięcie | Klawisz, stuknięcie lub zamknięcie. Próba zatwierdzenia na zajętym polu daje sygnał odmowy. Sam ruch podglądu jest cichy. |
+| Otwarcie kadr, zmiana zakładki lub teczki, zwolnienie | Szeleszczący papier |
+| Zatrudnienie, przydział i przerwa ręczna | Pieczątka po zatrudnieniu, klawisz po udanym przydziale i krótki odgłos odłączenia |
+| Zapis, odczyt i błąd | Powrót karetki, papier i sygnał odmowy. Odtworzenie biura nie powtarza odgłosów budowy ani zatrudnienia. |
+| Rozmowa w `Sceny/scam_test.tscn` | Wybieranie numeru, kliknięcie odpowiedzi i monety przy dodatniej wypłacie. Zgłoszenie daje wibrację. |
+
+Puste biuro jest ciche. Zatrudnienie pierwszej osoby uruchamia gwar. Pisanie zaczyna się, gdy ktoś zajmie krzesło. Podczas marszu, przerwy ręcznej i automatycznej ta osoba nie zwiększa głośności klawiatur. W kadrach tło cichnie do 32% bieżącego poziomu. Po wyjściu wraca płynnie. Osobną scenę rozmowy można uruchomić przez **F6** na `Sceny/scam_test.tscn`. Główna scena `Sceny/Test.tscn` nadal jej nie otwiera.
+
+### Gdzie zmieniać dźwięki
+
+- `Skrypty/sfx.gd` przechowuje tabelę `CLIPS`. W każdym wpisie jest plik i korekta w dB. Aby ściszyć np. pieczątkę, zmniejsz drugą liczbę w `stamp` z −5 do −8. Węzeł `Sfx` ma cztery odtwarzacze `Voice1`–`Voice4`. Kolejny taki sam efekt zastępuje poprzednie odtworzenie. Suwaki w `Skrypty/toolbar.gd` nie zmieniają głośności muzyki ani systemu.
+- `Skrypty/office_audio.gd` rozszerza ten skrypt o dwa wspólne odtwarzacze `Room` i `Typing`. Liczy osoby, dla których `is_working()` jest prawdziwe i które zakończyły marsz. Reaguje na sygnały kadr, zmianę widoku oraz `office_walks.seating_changed`. Pętle korzystają z kopii strumieni. Start nagrania klawiatur omija 13 sekund wstępnego szumu. Po ustaleniu głośności skrypt wyłącza przetwarzanie klatek.
+- `worker_manager.gd` emituje `worker_hired` i `worker_fired` po udanych operacjach. Zwykłe `employees_changed` służy też do wczytywania, więc nie uruchamia pieczątki. `Skrypty/test.gd` obsługuje akcje budowy i przydziału. Katalog i lista pracowników zgłaszają zmianę kategorii lub profilu. `Scripts/scam_encounter_ui.gd` reaguje na dotychczasowe zdarzenia rozmowy. `ScamManager`, obliczenia wypłaty, statystyki i reguły zatrudnienia pozostały bez zmian.
+
+### Źródła i testy
+
+Z [folderu SFX zespołu](https://drive.google.com/drive/folders/1gYhMHmdQJNtwvxa7TM17N6j3fTpLIyOF?usp=sharing) wykorzystano **14 nagrań**. W `SFX/` jest 13 nowych plików z ustawieniami importu oraz istniejący `freesound_community-office-ambience-24734.mp3`. Zestaw obejmuje COLORALPHA `MI_SFX` 04, 18, 24, 39 i 49 w WAV, papier, pieczątkę i dwa efekty maszyny do pisania z `free-office-sounds-audio`, tło, klawiaturę, wybieranie numeru, wibrację i zbieranie monet. Zachowano oryginalne nazwy. Pominięto duplikaty formatów, alternatywne warianty i pętle muzyczne. W Office → free-office-sounds-audio jest README z warunkami pakietu. Pozostałe źródła wymagają osobnego sprawdzenia warunków przed publikacją gry.
+
+Godot 4.8 Steam, **584/584 sprawdzeń** w ośmiu zestawach, wszystkie kody wyjścia 0. Nowy test `godot --headless --path . --script res://tests/office_audio.gd` przeszedł 74/74. Włącza odtwarzanie jawnie w trybie bez ekranu, używa własnych ścieżek i mierzy sygnał z miksera przez `AudioEffectRecord`. Sprawdza też ciszę przy podglądzie, przydział, przerwy, zapis i odczyt, oba suwaki i wywołania interfejsu dla różnych wyników rozmowy. Pozostałe siedem zestawów przeszło 510/510 jak w etapie 15.
+
+Godot MCP potwierdził obecność suwaków po kliknięciu zębatki. Przy pierwszym przeładowaniu edytor zgłosił brak pola `playback_enabled`. Ponowne wczytanie najpierw `sfx.gd`, potem `office_audio.gd` zakończyło się bez błędów kompilacji. Po ponownym uruchomieniu obu scen nie pojawiły się nowe błędy ani ostrzeżenia. W folderze roboczym sesji są `SCT16_ustawienia.png` oraz `SCT16_dzwieki.wav`. Nagranie z miksera trwa około 17,5 s. W pokazie skrócono marsz, a na końcu odtworzono kolejno dwa alternatywne wyniki rozmowy.
+
+## Etap 15 — wygląd pracowników, temperamenty i rozmowy • 30.12.2026
+
+### Co widać w grze
+
+Każde z 16 zdjęć z arkusza oraz osobny portret Henryka mają odpowiadającą im postać na planie biura. Kolory ubrań, włosy, okulary i zarost pozostają spójne przy biurku, podczas wstawania, marszu, odpoczynku i powrotu. Dwie osoby z tym samym portretem używają tego samego wyglądu.
+
+W **V → Kandydaci** oraz **V → Pracownicy** pod opisem osoby znajduje się jej temperament. Po najechaniu na oznaczenie widać podpowiedź. Gaduła chętnie staje obok innych i rozpoczyna rozmowę. Oaza spokoju woli odpoczywać przy roślinach i odpowiada na zagadnięcie. Wulkan energii żwawiej pisze i częściej się przeciąga. Cechy dotyczą zachowania i animacji. Nie zmieniono naliczania energii, XP, pensji ani ekonomii.
+
+Żeby zobaczyć rozmowę w kolejce, postaw ekspres z wolnym miejscem obok i wyślij kilka osób na przerwę. Jeżeli dwie osoby stoją na sąsiednich polach, jedna może zagadnąć drugą. Dymek z liniami oznacza wypowiedź, uśmiech odpowiedź. Osoba mówiąca gestykuluje, a słuchająca kiwa głową. Rozmowa trwa około 3,6 sekundy. Obsługa przy ekspresie i powrót do biurka mają pierwszeństwo. Podczas picia kawy nie można równocześnie rozmawiać.
+
+### Kod i zapis
+
+- `Skrypty/Workers/worker_look.gd` przechowuje palety, fryzury i detale twarzy. `Look.profile()` korzysta z istniejącego numeru `portrait_slot` oraz `has_first_profile()` dla Henryka. To ręcznie dopasowane profile. Podmiana portretu na inny w przyszłości wymaga dopasowania jego profilu w tej tabeli.
+- `walk_art.gd`, `portrait.gd` i `seated_worker.gd` korzystają z jednego wyglądu, a pamięć klatek jest rozdzielona według profilu. W `Assety/Workers/worker_art.tres` można opcjonalnie wskazać paski **Talk** i **Listen**, każdy o wymiarach 768 × 64 px (16 klatek 48 × 64 px). Wszystkie ręcznie przypisane paski i pozy przy biurku mają pierwszeństwo dla całego zespołu. Puste pola pozwalają grze generować różne sylwetki. Dotychczasowe portrety i ich arkusz pozostały bez zmian.
+- `worker_data.gd` definiuje trzy temperamenty i ich opisy. `worker_manager.gd` przydziela je cyklicznie według ID, niezależnie od zdjęcia. `Sceny/worker_card.gd` pokazuje cechę na karcie. `Skrypty/office_save.gd` odczytuje i zapisuje opcjonalne pole `temperament` (0–2) w formacie v1. Dla wcześniejszych zapisów obowiązuje ta sama reguła według ID. Trwające rozmowy są chwilową animacją i nie trafiają do zapisu.
+- `office_walks.gd` co ćwierć sekundy sprawdza sąsiadujące pola i kojarzy stojące osoby w pary. Zmiana celu, wejście do obsługi, zwolnienie pracownika i odczyt gry usuwają parę. `walking_worker.gd` synchronizuje kierunek spojrzenia, gesty, odpowiedź, dymki i odpoczynek przed następną rozmową. Te zachowania nie zatrzymują postępu kolejki.
+
+### Weryfikacja
+
+Godot 4.8 Steam, **510/510 sprawdzeń**, kody wyjścia 0. Nowy test to `godot --headless --path . --script res://tests/worker_personality.gd` (92/92). Obejmuje 17 wyglądów w marszu i przy biurku, animacje rozmowy, pierwszeństwo własnego paska, pauzę w kadrach, zmianę rozmówcy, obsługę przy ekspresie, przerwanie rozmowy przy powrocie i zwolnieniu, zapis v1 oraz walidację cechy. Pozostałe wyniki to `auto_breaks.gd` 47/47, `desk_access.gd` 106/106, `office_walks.gd` 65/65, `office_save.gd` 60/60, `equipment_and_assignment.gd` 110/110 i `worker_flow.gd` 30/30. Po ponownym uruchomieniu głównej sceny przez Godot MCP nie odnotowano błędów ani ostrzeżeń.
+
+W folderze roboczym sesji są `SCT15_postacie.png`, `SCT15_karta.png`, `SCT15_dialog.gif`, `SCT15_rozmowy.gif` oraz `SCT15_animacje.zip`. Plansza porównawcza i nagrania powstały w Godocie. W pokazie użyto biura testowego, zbliżenia kamery i skróconego oczekiwania na regenerację. Archiwum zawiera 204 odczytane kontrolnie pliki PNG (łącznie 2482 klatki w 17 folderach) i instrukcję dla grafika. Gra działa bez importu tej paczki.
+
+## Etap 14 — automatyczne przerwy, kolejki do ekspresów i mijanie się • 30.12.2026
+
+### Jak grać
+
+- W **V → Pracownicy** wybierz osobę. Nad teczką znajduje się jej własny przełącznik **Automatyczne przerwy** (domyślnie włączony). Ostrzeżenie o zmęczeniu wciąż pojawia się poniżej 30 energii. Przy 20 lub mniej pracownik robi przerwę. Gdy odzyska co najmniej 80 energii, wraca do swojego biurka, również po jego przesunięciu. Progi są pierwszą wersją do przetestowania w grze.
+- Podczas automatycznej przerwy biurko pozostaje zarezerwowane. Wyłączenie opcji skraca taką przerwę i kieruje pracownika do pracy. **Odłącz od biurka** na karcie lub w menu PPM zamienia ją na ręczną. Zwykła akcja **Daj przerwę** wciąż odłącza od stanowiska. Po przerwie ręcznej gracz sam wybiera biurko. Żadna przerwa nie zwalnia etatu.
+- Każdy dostępny ekspres obsługuje jedną osobę naraz. Filiżanka oznacza picie kawy, ruchome kropki oznaczają czekanie. Miejsce w kolejce widać w teczce i na liście. Po wypiciu kawy pracownik ustępuje następnej osobie i odpoczywa w innym miejscu. Przy braku ekspresu może odpocząć przy roślinie lub na innym wolnym polu. Przy odciętym wyjściu odpoczywa na krześle i może wstać po odblokowaniu drogi.
+
+### Jak działa kod
+
+- W `Skrypty/Workers/worker_data.gd` funkcja `has_workplace()` odpowiada za przydział, a `is_working()` wyklucza automatyczną przerwę. `auto_breaks_enabled` to ustawienie osoby, `on_auto_break` to bieżący stan. Stałe `BREAK_ENERGY` i `RESUME_ENERGY` określają progi. Skrypty wymagające aktywnej pracy mogą korzystać z `is_working()`. Logika ekonomii i ScamManager pozostają bez zmian.
+- `Skrypty/test.gd → update_worker_stats()` nadal wykonuje jeden krok co 5 sekund. Praca kosztuje 2 energii, przerwa przywraca 3 i nie daje XP. Przy odpoczynku od 20 do 80 upływa 100 sekund. Sama kawa jest animacją i nie daje dodatkowego bonusu. Powrót do pracy jest liczony od skierowania do biurka, jak w dotychczasowym przydziale. Podczas przesuwania mebli zmiana trybu czeka na kolejny krok po zakończeniu operacji. Ruch zatrzymuje się w otwartych kadrach i w widoku wyboru biurka, a zegar statystyk nadal działa.
+- `Skrypty/Workers/office_walks.gd` zachowuje kolejność zgłoszeń w `_break_order`. `_plan_breaks()` wyznacza osobne cele oraz miejsca oczekujących na podstawie dostępnych przejść, odległości i liczby osób przy ekspresie. `coffee_place` ma wartość 0 poza kolejką, 1 dla osoby obsługiwanej lub zmierzającej do ekspresu, 2 i więcej dla oczekujących. Czas przy ekspresie zaczyna się po dojściu. Po dwóch cyklach animacji picia (około 9,1 s) można ustąpić następnej osobie. Bez kolejki postać wypija kawę w czterech cyklach. Dymki, kierunek spojrzenia i boczny krok są w `Skrypty/Workers/walking_worker.gd`.
+- Ruch pod prąd zwiększa koszt trasy. Gdy w wąskim przejściu dwie osoby muszą zamienić się polami, mają pierwszeństwo i robią krok w bok. Przydział pozostaje związany z numerem stanowiska. `basic_desk.gd` czyści stan przerwy automatycznej przy odpięciu. `seated_worker.gd` wstrzymuje pisanie podczas odpoczynku na miejscu.
+- `Skrypty/office_save.gd` zapisuje obie flagi jako opcjonalne pola w formacie v1. W starym zapisie automatyka jest włączona i nie ma rozpoczętej automatycznej przerwy. Zapis zachowuje energię i rezerwację. Po wczytaniu trasy i kolejki są wyznaczane od nowa, więc kolejność i moment animacji mogą się różnić. Odzyskiwanie energii nie zależy od miejsca w kolejce.
+
+### Weryfikacja
+
+Godot 4.8 Steam, **416/416 sprawdzeń** z kodami wyjścia 0. Nowy test to `godot --headless --path . --script res://tests/auto_breaks.gd` (47/47). Pozostałe wyniki to `desk_access.gd` 106/106, `office_walks.gd` 63/63, `office_save.gd` 60/60, `equipment_and_assignment.gd` 110/110 oraz `worker_flow.gd` 30/30.
+
+Test obejmuje progi, XP, kliknięcie przełącznika, zapis i odczyt, starsze dane, błędne flagi, ochronę przydziału, przestawienie i usunięcie ekspresu, zwolnienie pierwszej osoby, zablokowane wyjście oraz ręczną zmianę trybu. W scenariuszu 12 osób i dwóch ekspresów sprawdzono obsługę wszystkich osób, położenie stóp i powrót bez zatoru. Uruchomienie głównej sceny przez Godot MCP przebiegło bez ostrzeżeń i błędów. W folderze roboczym sesji są `SCT14_przerwy.gif` i `SCT14_karta.png`. Pokaz Forward+ 1280 × 720 używa trzech testowych wartości energii 22, przyspieszonego ruchu oraz skróconego oczekiwania na regenerację. Nie zmieniano zapisu gracza.
+
+## Etap 13 — pracownicy wychodzący poza biuro po uruchomieniu gry • 30.12.2026
+
+**Objaw i odtworzenie.** Po uruchomieniu głównej sceny (F5) pracownik przechodził przez ścianę i znikał poza podłogą. W układzie ze zgłoszenia biurko zajmuje pole 27, a drukarki pola 33, 28 (odbita) i 43. Numeracja zaczyna się od zera. W starej wersji nowa osoba startowała na nieistniejącym polu 296. Przesunięcie kamery uwidaczniało problem, ale nie było jego przyczyną.
+
+**Przyczyna.** W `Grid/grid.gd` każde przypisanie eksportowanej właściwości przebudowywało całą siatkę. `queue_free()` usuwa węzeł dopiero na końcu klatki. Przy bezpośrednim starcie w kontenerze było 297 dzieci, w tym 233 oczekujące na usunięcie. W `Skrypty/test.gd` metoda `_ready()` wywoływała `walks.setup(self)`, które zapamiętywało zarówno nadmiarowe pola, jak i błędne położenie powiększonego kontenera. Po otwarciu budowy kontener odzyskiwał poprawne wymiary, ale trasy nadal korzystały ze starych współrzędnych. Wcześniejsze testy używały `change_scene_to_file()`, więc przy wejściu sceny do drzewa kolejka była już pusta.
+
+**Poprawka.** Siatka przygotowuje pola raz w swoim `_ready()`, po odczytaniu właściwości i przed `_ready()` głównej sceny. Przy edycji parametrów gotowego kontenera zachowuje istniejące pola, a nadmiarowe odłącza przez `remove_child()` przed `queue_free()`. Od początku ruch i budowanie używają tych samych 64 pól. Dodatkowo w `Skrypty/Workers/chair_path.gd` zmniejszono odchylenie łuku przy monitorze i przesunięcie punktu obrotu. W 28 wariantach przy ścianie punkt między stopami wychodził wcześniej do 1,83 jednostki poza siatkę.
+
+**Jak sprawdzić w grze.** Uruchom grę od nowa, aby ponownie utworzyć mapę ruchu. Jeśli chcesz zachować otwarte biuro, zapisz je przed zatrzymaniem gry (Ctrl+S) i wczytaj po starcie (Ctrl+L). Zapis v1 przechowuje przydziały. Osoba zapisana w drodze do stanowiska po wczytaniu już siedzi przy swoim biurku. Wyślij ją na przerwę i przydziel ponownie albo sprawdź przejście od razu po zatrudnieniu. Dotychczasowa obsługa całkowicie odciętego biurka pozostaje bez zmian.
+
+### Weryfikacja w Godocie 4.8 Steam
+
+- `tests/desk_access.gd` tworzy scenę i dodaje ją do drzewa w jednej klatce. Pięć nowych sprawdzeń odtworzyło usterkę przed zmianą siatki. Obejmują liczbę pól, zgodność z rzeczywistymi środkami komórek, przebieg marszu z przesunięciem i zbliżeniem kamery oraz zajęcie krzesła. Dwa kolejne sprawdzają punkty krzywych dla obu ustawień biurka, wszystkich pól i sąsiadujących wejść.
+- **369/369 sprawdzeń**, kody wyjścia 0. Wyniki to `worker_flow.gd` 30/30, `office_save.gd` 60/60, `equipment_and_assignment.gd` 110/110, `office_walks.gd` 63/63 i `desk_access.gd` 106/106. Test dojść można powtórzyć przez `godot --headless --path . --script res://tests/desk_access.gd`.
+- Dodatkowe próby w osobnych procesach objęły 448 kombinacji dojścia (47 936 próbek pozycji stóp, wszystkie na podłodze) oraz zapis podczas marszu i odczyt przed otwarciem budowy, przerwę i powrót przez menu PPM. Użyto tymczasowego zapisu. Na nagraniu Forward+ 1280 × 720, 25 kl./s, po przydziale z pola 39 pracownik idzie przez 38, 37, 36 i 35, po 3,2 s siedzi przy biurku 27. Nagranie `SCT13_dojscie.gif` jest w katalogu roboczym sesji, poza repozytorium.
+
+## Etap 12 — podejście do krzesła i siadanie • 30.12.2026
+
+**Co zmieniło się w grze.** Pracownik porównuje dostępne strony biurka, idzie do krzesła, zwalnia, obraca się i dopiero wtedy siada. Od strony monitora obchodzi przednią albo tylną krawędź blatu. Na planie wyboru biurka linia kończy się przy krześle. Podczas zmiany układu mebli pracownik kontynuuje rozpoczęty krok, jeżeli prowadzi on nadal we właściwym kierunku. Współpracownik podchodzący do tego samego pola zwalnia na czas wstawania lub siadania poprzednika.
+
+### Jak to zobaczyć
+
+1. Ustaw biurko i ekspres, zostaw wolne pole przy boku stanowiska. Zatrudnij pracownika lub daj przerwę osobie już zatrudnionej.
+2. Otwórz **V → Pracownicy → Wybierz biurko** i wskaż stanowisko. Po przydziale kliknij **Pokaż w biurze**. Kółkiem myszy możesz przybliżyć ostatnie kroki.
+3. Porównaj podejście z przodu, od tyłu i po odbiciu biurka. Do sprawdzenia nawrotu wybierz to samo stanowisko w trakcie wstawania.
+
+### Jak działa kod
+
+- `Skrypty/Workers/chair_path.gd` przechowuje chwilową geometrię ostatniego odcinka. Wyznacza pozycję siedzącą i miejsce obrotu z lokalnego układu biurka, uwzględniając jego odbicie. Krzywa `Curve2D` prowadzi od miejsca obrotu do środka wolnego pola. Przy dojściu od monitora omija narożnik. Te punkty opisują obecny model biurka. Inny kształt mebla może wymagać osobnych punktów.
+- W `Skrypty/Workers/office_walks.gd` metoda `_approach()` porównuje koszt przejścia po siatce z uwzględnieniem tłoku oraz długość ostatniego odcinka w jednostkach siatki. Przy zbliżonych kosztach preferuje stronę krzesła. W przykładzie z biurkiem na polu 27 pracownik na polu 26 wchodzi bezpośrednio od swojej strony. Przed poprawką szedł przez pola 34 i 35.
+- `Skrypty/Workers/walking_worker.gd` dobiera czas marszu wokół biurka do długości krzywej i prędkości osoby. Obrót trwa 0,12 s, a ruch na krześle 0,38 s. Czas 0,62 s z etapu 10 nie jest już stałym czasem tej sekwencji. Zawrócenie odtwarza tylko odpowiedni fragment. Osobna warstwa górnej części klatki pozwala umieścić ręce nad blatem i zachować kolejność względem mebli na pierwszym planie.
+- `Sceny/Workers/desk_picker.gd` rysuje linię z punktów `approach_guide()`. Uwzględnia bieżącą pozycję, częściowo pokonany odcinek i powrót w trakcie wstawania. Liczba pól w panelu nadal odnosi się do przejść po siatce. Przy całkowitym braku trasy obowiązuje opisany w etapie 11 przydział bez marszu. Przydział, statystyki, ręczne przerwy i zapis v1 działają jak wcześniej.
+- `Skrypty/Workers/walk_art.gd` dodaje obrót oraz dostosowuje pozę siadania. W `Assety/Workers/worker_art.tres` nowe opcjonalne pole **Turn** przyjmuje przezroczysty pasek 192 × 64 px. Cztery klatki 48 × 64 px przedstawiają przód, skos w prawo przodem, prawy profil i skos w prawo tyłem. Punkt stóp to (24, 56). W **Rise** utrzymaj dłonie nad blatem w górnych 36 wierszach. Pozostałe wymiary pasków z etapu 10 są aktualne.
+
+### Weryfikacja
+
+Godot 4.8 Steam. **362/362 sprawdzeń**, kody wyjścia 0. Użyj pięciu poleceń z etapów 10 i 11. Wyniki to `worker_flow.gd` 30/30, `office_save.gd` 60/60, `equipment_and_assignment.gd` 110/110, `office_walks.gd` 63/63 i `desk_access.gd` 99/99. Nowe próby obejmują cztery strony przy obu odbiciach, zgodność marszu z linią, zmianę układu w trakcie kroku i zawrócenie podczas wstawania. W osobnym procesie Forward+ sprawdzono na zbliżeniach kolejność warstw i nagrano powrót od ekspresu do pisania przy komputerze. Ponowny render z sześcioma tymczasowo podłączonymi paskami PNG zakończył się zajęciem stanowiska. Grafiki zastępcze w grze nadal są generowane w kodzie.
+
+## Etap 11 — dojścia do biurek i podgląd trasy • 29.12.2026
+
+**Zrealizowano następny krok z etapu 10.** Gra ostrzega o zamknięciu ostatniego boku biurka. Przy przydziale sprawdza dodatkowo, czy konkretna osoba może dotrzeć do stanowiska. Zasady zatrudniania, działanie statystyk, ręczne przerwy, ekonomia i format zapisu v1 pozostały bez zmian. Scena startowa to `Sceny/Test.tscn`.
+
+### Co widzi gracz
+
+- **B → budowanie.** Przy ustawianiu lub przenoszeniu mebla złote pole i komunikat wskazują, że po zatwierdzeniu zabraknie dojścia do biurka. Znacznik z wykrzyknikiem pokazuje numer stanowiska. Przed zatwierdzeniem nowe biurko ma sam wykrzyknik. Ostrzeżenie może dotyczyć kilku biurek. LPM nadal zatwierdza ustawienie, a Esc je anuluje. Czerwone pole oznacza niedozwolone położenie. Informacja o komforcie lub zasięgu pozostaje w katalogu.
+- **Naprawa układu.** Znaczniki odciętych biurek pozostają widoczne w budowaniu i po ponownym wejściu do niego. Menu PPM podaje brak dojścia. Zielony komunikat przy przesuwaniu przeszkody informuje o przywróceniu przejścia. Po anulowaniu wraca stan sprzed przesunięcia.
+- **V → Pracownicy → Wybierz biurko.** Najedź na wiersz, numer na mapie lub biurko. Miętowa linia biegnie od stóp pracownika do wybranego stanowiska. Liczba pól oznacza liczbę przejść między środkami pól, bez ostatniego ruchu przy krześle. „Tuż obok” oznacza, że pracownik jest już na polu dojścia. Po kliknięciu można wybrać **Pokaż w biurze** i zobaczyć marsz.
+- **Brak drogi.** Przegroda może rozdzielić biuro na części mimo wolnego pola przy krześle. Lista uwzględnia pozycję pracownika i pokazuje takie biurka na złoto. Tak samo oznacza sytuację, gdy dla pracownika brakuje miejsca na podłodze. Kliknięcie nadal rezerwuje biurko i od razu pokazuje osobę na krześle. Ostrzeżenie nie zmniejsza limitu etatów.
+
+### Jak działa kod
+
+1. `Skrypty/Workers/office_walks.gd` wykorzystuje `_open_sides()` do sprawdzania dostępnych sąsiadów zgodnie z ruchem w czterech kierunkach. Warstwa ostrzeżeń porównuje wyniki `closed_desks()` dla zatwierdzonego układu i kopii uwzględniającej podgląd. Przy przenoszeniu usuwa z kopii poprzednie pola i dodaje proponowane. Podgląd nie przelicza trasy aktora ani nie zmienia `cell.full`.
+2. `Skrypty/desk_access_overlay.gd` rysuje ostrzeżenia na warstwie HUD. `Skrypty/toolbar.gd` odświeża je przy zmianie wyboru i układu, odsuwa powiadomienia o zapisie i podaje czynność LPM. `Grid/grid_cell.gd` zawiera dodatkowy stan `Hint.CAUTION`. `Skrypty/test.gd` odświeża widok po anulowaniu i usunięciu, przekazuje ruch myszy nad planem i opisuje odcięte biurko w menu PPM.
+3. `desk_routes()` oblicza jeden zestaw dróg do wszystkich wolnych biurek. Podgląd i właściwy marsz współdzielą `_explore()`, `_approach()` i `_path()`. Na czas wyboru zatrzymuje się ruch postaci na podłodze. Zegar statystyk działa nadal. `Sceny/Workers/desk_picker.gd` rysuje linię i przesuwa punkty w kierunku stanowiska. Zamknięcie panelu czyści linie, trasy i powiązania z biurkami.
+4. Przy wstawaniu `_choose_exit()` zachowuje preferowaną stronę krzesła, jeśli wszystkie wyjścia są połączone. Gdy wychodzą na oddzielne obszary, pracownik preferuje obszar z ekspresem, następnie z rośliną, a przy remisie większy. Dzięki temu łatwiej uniknąć utknięcia we wnęce.
+
+### Weryfikacja
+
+Godot 4.8 Steam. **309/309 sprawdzeń** w pięciu osobnych procesach, kody wyjścia 0. Cztery polecenia z etapu 10 nadal obowiązują. Dodatkowe polecenie uruchamia test dostępności.
+
+```text
+godot --headless --path . --script res://tests/desk_access.gd
+```
+
+- `worker_flow.gd` 30/30, `office_save.gd` 60/60, `equipment_and_assignment.gd` 110/110, `office_walks.gd` 62/62 i `desk_access.gd` 47/47.
+- Sprawdzono zamknięcie dwóch biurek jednym meblem, narożnik, zmianę i anulowanie podglądu, przejście po poprzednim polu mebla, brak zmian obsady, oddzielone obszary, zgodność marszu z podglądem, awaryjne przypisanie i wyjście ze ślepej wnęki.
+- W osobnym renderze Forward+ 1280 × 720 sprawdzono zmianę ostrzeżenia podczas przenoszenia, wybór na liście i na planie, oznaczenie nieosiągalnego biurka oraz dotarcie pracownika do wskazanego stanowiska. Godot MCP odświeżył pliki i wygenerował identyfikatory nowych skryptów. `git diff --check` zakończył się bez błędów.
+
+**Propozycja na kolejny etap.** Dodać opcjonalny podgląd dróg do ekspresu i rośliny podczas budowania. Obecne ostrzeżenie w trybie B sprawdza wolne boki biurka. Pełną trasę od danej osoby gra sprawdza przy wyborze stanowiska.
+
+## Etap 10 — chodzenie, przerwy i powrót do pracy • 29.12.2026
+
+**Po połączeniu z main** w projekcie jest już `ScamManager`. Główna scena to dalej `Sceny/Test.tscn`. Rozdzielczość bazowa wynosi 1280 × 720. Ten etap zmienia ruch i prezentację pracowników. Zasady ekonomii, przydziałów, energii, szczęścia i doświadczenia pozostały takie jak po połączeniu.
+
+### Jak zobaczyć animacje
+
+1. Postaw biurka i zostaw przy krzesłach wolne pola. Dodaj ekspres lub roślinę. Zatrudnij pracowników pod **V**. Nowe osoby pojawiają się przy przedniej krawędzi biura i szukają miejsca na przerwę.
+2. W zakładce **Pracownicy** wybierz osobę, kliknij **Wybierz biurko** i wskaż wolne stanowisko. Po powrocie do teczki kliknij **Pokaż w biurze**. Kamera wraca do widoku całego pokoju, a imię i strzałka przez 5 sekund wskazują pracownika. Można też zamknąć teczkę przez V lub Esc.
+3. Kliknij **Daj przerwę** w teczce albo w menu PPM zajętego biurka w trybie budowania. Pracownik wstaje, idzie do dostępnego ekspresu i unosi parujący kubek. Inne możliwości to przeciąganie się przy roślinie lub na wolnym polu. **Powrót jest ręczny**. Wybierz biurko w teczce albo przypisz osobę z menu PPM wolnego biurka. Możesz zmienić decyzję w drodze.
+4. Pełnoekranowa teczka oraz przesuwanie istniejącego mebla wstrzymują ruch postaci na podłodze. Zegar statystyk działa tak jak wcześniej. Podgląd i anulowanie przesunięcia zachowują starą trasę.
+
+### Jak działa kod
+
+- `Skrypty/test.gd` tworzy lokalny dla sceny węzeł `walks`. `assign_employee()` od razu ustawia `assigned_worker` na biurku i `workplace_id` w danych pracownika. W trakcie powrotu biurko jest zajęte i symulacja liczy pracę. `unassign_employee()` zapamiętuje osobę przed zwolnieniem biurka i rozpoczyna przerwę. Zatrudnienie nadal zużywa jeden etat przez cały czas. `free_workers` to pozostały limit zatrudnienia.
+- `Skrypty/Workers/office_walks.gd` wyprowadza pozycje pól z `anchor_position()` i wybiera drogę po czterech sąsiadach. Meble zajmują wszystkie swoje pola. Trasy innych osób podnoszą koszt przejścia, a cele przerwy są rezerwowane oddzielnie. Przy dojściu do wspólnego pola bliższa osoba ma pierwszeństwo. To uproszczone unikanie tłoku. Mijanie się w bardzo ciasnym przejściu nadal może powodować chwilowe nakładanie grafik.
+- Po postawieniu, przeniesieniu i usunięciu mebla `_layout_changed()` odświeża trasy i komfort. Odbicie zmienia stronę dojścia do krzesła. Zwolnienie usuwa postać. Gdy ze stanowiska nie ma wyjścia, przerwa działa, a postać czeka poza widokiem do otwarcia przejścia. Przy przydziale całkowicie odciętego biurka pracownik pojawia się na miejscu bez marszu. Meble można stawiać na trasach ludzi.
+- `Skrypty/Workers/walking_worker.gd` prowadzi sylwetkę przez wstawanie, marsz, odpoczynek i siadanie. Postać jest dzieckiem `Furnitures`, dzięki czemu kolejność rysowania zależy od położenia stóp. Nie trafia do `placed_furniture`. Przebyty dystans wyznacza klatkę chodu. Przy zwrocie w połowie siadania lub wstawania animacja biegnie wstecz.
+- `Sceny/Catalog/Furnitures/basic_desk.gd` przez `set_travelling()` ukrywa siedzącą postać wraz z dymkiem na czas dojścia. Po zajęciu miejsca wznawia pisanie. `Skrypty/Workers/seated_worker.gd` pomija sygnały potrzeb podczas ukrycia. `Sceny/Workers/workers_ui.gd` wysyła `locate_requested` z danymi aktualnej osoby.
+- `Skrypty/office_save.gd` pozostaje przy formacie v1. Wczytanie po walidacji czyści poprzednie animacje i podpis. Osoby z przydziałem siedzą od razu, dla pozostałych gra ponownie wyznacza trasę na przerwę. Nie zapisujemy ułamka kroku, ścieżki ani referencji do węzłów.
+
+### Podmiana grafiki
+
+Otwórz `Assety/Workers/worker_art.tres` w Inspektorze, rozwiń **Ruch w biurze** i przypisz wybrane paski PNG. Zapisz zasób i uruchom grę ponownie. Każdy pasek ma jeden rząd równych klatek na przezroczystym tle, bez odstępów. Klatka ma **48 × 64 px**, punkt stóp **(24, 56)** od lewego górnego rogu. Kierunek bazowy to prawo. Gra odbija postać i rysuje cień osobno. Puste pola lub niezgodne rozmiary włączają tymczasową grafikę z `Skrypty/Workers/walk_art.gd`. Każda klatka powstaje raz i jest współdzielona.
+
+| Pole w Inspektorze | Klatki | Pasek PNG | Odtwarzanie |
+| --- | ---: | --- | --- |
+| Walk Front | 16 | 768 × 64 | Chód w prawo w dół ekranu |
+| Walk Back | 16 | 768 × 64 | Chód w prawo w górę ekranu |
+| Rise | 10 | 480 × 64 | Od krzesła do stania przez 0,62 s, odwrotnie przy siadaniu |
+| Stretch | 32 | 1536 × 64 | Oddech i przeciąganie, 7 klatek/s |
+| Coffee | 32 | 1536 × 64 | Kubek i para, 7 klatek/s |
+
+Portrety, pisanie przy biurku i dymki dalej korzystają z pól opisanych w etapie 9.
+
+### Weryfikacja
+
+Godot 4.8 Steam, 262/262 sprawdzeń. Uruchom z katalogu projektu w osobnych procesach.
+
+```text
+godot --headless --path . --script res://tests/worker_flow.gd
+godot --headless --path . --script res://tests/office_save.gd
+godot --headless --path . --script res://tests/equipment_and_assignment.gd
+godot --headless --path . --script res://tests/office_walks.gd
+```
+
+- Dotychczasowe zestawy przeszły 30/30, 60/60 i 110/110. Dwa testy interfejsu odczytują rozdzielczość z projektu i pozwalają zakończyć marsz przed sprawdzeniem siedzącej postaci.
+- `tests/office_walks.gd` sprawdza 62 przypadki, w tym obsługę teczki, zmianę trasy, blokadę biurka, odwrócenie animacji, statystyki, zwolnienie, zapis i odczyt, rozmiary klatek i wspólną przerwę sześciu osób.
+- Dodatkowo w osobnych procesach sprawdzono 10 rund przydziałów i przerw 16 osób. Każda runda kończyła się na 16 różnych polach. W renderze Forward+ sprawdzono marsz, obrót, siadanie, parę z kubka, podpis i grupę. Wszystkie 106 wygenerowanych klatek po ponownym wczytaniu pięciu pasków zgadzało się piksel po pikselu. Te dodatkowe próby korzystały z tymczasowych skryptów poza repozytorium i nie używały zapisu gracza.
+
+**Następny mały krok.** W podglądzie budowy można ostrzec gracza, gdy ustawienie mebla zamknie ostatnie przejście przy biurku. Dziś taki układ jest dozwolony.
+
 ## Etap 9 — portrety zastępcze, animowane teczki i dymki • 29.12.2026
 
 **Aktualny stan gry.** Pod klawiszem **V** każda osoba ma zdjęcie na liście, w teczce i w oknie przydzielania biurka. Przy otwieraniu akt i zmianie osoby okładka z imieniem odsłania kartę. W biurze dymki nad postaciami pokazują potrzeby i reakcje. Pod zębatką znajduje się legenda. Oryginalny portret Henryka i zasady symulacji pozostały bez zmian. Ten wpis zastępuje opis samodzielnego wykrzyknika oraz generowania wszystkich pozostałych twarzy z prostokątów w etapie 8.

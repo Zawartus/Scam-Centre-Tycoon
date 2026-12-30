@@ -81,7 +81,7 @@ func _cell(index: int) -> void:
 
 
 func _run() -> void:
-	root.size = Vector2i(1152, 648)
+	root.size = root.content_scale_size
 	var folder := OS.get_environment("TEMP")
 	if folder.is_empty():
 		folder = ProjectSettings.globalize_path("user://")
@@ -305,6 +305,8 @@ func _assignment() -> void:
 	await _hit(picker.list.get_child(1))
 	_check(first.workplace_id == 2 and first.komfort == 60 and ui.visible, "Przydział z listy i komfort")
 	_check(a.rest_button.text == "Daj przerwę" and picker.desks.is_empty(), "Zmiana akcji i wyczyszczenie listy")
+	for step in 240:
+		game.walks.advance(0.05)
 	var seated = game.placed_furniture[1].get_node("SeatedWorker")
 	_check(a.portrait.texture == preload("res://Assety/Workers/Gosc.png"), "Ten sam portret po zatrudnieniu")
 	_check(a.pressure_level.value == first.praca_pod_presja and a.persuasion_bar.value == first.sila_perswazji and a.h_bar.value == first.hapiness, "Paski pokazują właściwe statystyki")
@@ -371,6 +373,8 @@ func _restore() -> void:
 	game.update_worker_stats()
 	_check(first.energy == 31 and not first.is_tired(), "Przerwa pozwala przekroczyć próg 30")
 	game.assign_employee(first, desk)
+	for step in 240:
+		game.walks.advance(0.05)
 	_check(figure.visible and not figure.tired and not ui.worker_list.get_child(0).needs.text.contains("Niska energia"), "Po powrocie znika ostrzeżenie")
 	game.remove_furniture(coffee)
 	game.remove_furniture(printer)

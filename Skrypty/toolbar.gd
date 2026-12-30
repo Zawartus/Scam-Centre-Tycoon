@@ -16,10 +16,15 @@ var stats := Panel.new()
 var dock := HBoxContainer.new()
 var gear: Button
 var controls := AcceptDialog.new()
+var effects_slider: HSlider
+var office_slider: HSlider
+var audio_changed := false
+var access := preload("res://Skrypty/desk_access_overlay.gd").new()
 
 
 func setup(scene) -> void:
 	game = scene
+	add_child(access)
 	add_child(stats)
 	stats.position = Vector2(6, 6)
 	stats.size = Vector2(162, 58)
@@ -29,7 +34,7 @@ func setup(scene) -> void:
 	vacancies = UI.label(stats, "", 20, Color("75ff8e"))
 	vacancies.position = Vector2(12, 28)
 	stats.tooltip_text = "Zatrudnieni / stanowiska. Osoba na przerwie nadal zajmuje etat."
-	gear = _tool(self, "gear", "Sterowanie i skróty", _show_controls)
+	gear = _tool(self, "gear", "Sterowanie i dźwięk", _show_controls)
 	gear.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	gear.position = Vector2(size.x - 62, 6)
 
@@ -46,7 +51,8 @@ func setup(scene) -> void:
 	links[2] = _tool(dock, "team", "Zespół  [V]", _switch.bind(2))
 	save_button = _tool(dock, "save", "Zapisz biuro  [Ctrl+S]", request_save)
 	load_button = _tool(dock, "load", "Wczytaj biuro  [Ctrl+L]", request_load)
-	_tool(dock, "reset", "Wyśrodkuj widok", game.camera.reset_view)
+	var reset := _tool(dock, "reset", "Wyśrodkuj widok", game.camera.reset_view)
+	reset.pressed.connect(game.sfx.play.bind(&"click"))
 	hint = UI.label(dock, "", 20, UI.TEXT)
 	hint.custom_minimum_size = Vector2(312, 0)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -54,11 +60,23 @@ func setup(scene) -> void:
 	hint.add_theme_stylebox_override("normal", UI.box(UI.BLUE, UI.DEEP, 5, 3))
 
 	add_child(controls)
-	controls.title = "Sterowanie"
-	controls.dialog_text = "Biuro    PPM przesuwa widok, kółko zmienia zoom\nB    Budowa               V    Zespół\nLPM    Podgląd, potem ustawienie mebla\nR    Odbicie mebla        PPM    Menu mebla\nEsc    Wróć do biura\nCtrl+S    Zapisz          Ctrl+L    Wczytaj\n\nDymki nad biurkami\nBateria    Niska energia, daj przerwę\nSmutna buźka    Szczęście poniżej 40\nRoślina    Popraw komfort stanowiska\nSerce    Komfort wzrósł do 70 lub więcej"
+	controls.title = "Sterowanie i dźwięk"
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 8)
+	controls.add_child(body)
+	UI.label(body, "Biuro    PPM przesuwa widok, kółko zmienia zoom\nB    Budowa               V    Zespół\nLPM    Podgląd, potem ustawienie mebla\nR    Odbicie mebla        PPM    Menu mebla\n!    Biurko bez dojścia. Zostaw wolny bok.\nEsc    Wróć do biura\nCtrl+S    Zapisz          Ctrl+L    Wczytaj\n\nDymki nad biurkami\nBateria    Niska energia, daj przerwę\nSmutna buźka    Szczęście poniżej 40\nRoślina    Popraw komfort stanowiska\nSerce    Komfort wzrósł do 70 lub więcej", 20)
+	UI.label(body, "Głośność", 20, UI.GOLD)
+	effects_slider = _audio_slider(body, "Efekty", game.sfx.effects_volume, game.sfx.set_effects_volume)
+	office_slider = _audio_slider(body, "Tło biura", game.sfx.office_volume, game.sfx.set_office_volume)
+	effects_slider.drag_ended.connect(func(changed):
+		if changed:
+			game.sfx.play(&"open"))
+	controls.visibility_changed.connect(_on_controls_visibility_changed)
 	controls.ok_button_text = "Zamknij"
 	add_child(dialog)
 	dialog.confirmed.connect(_confirm)
+	dialog.canceled.connect(game.sfx.play.bind(&"close"))
+	dialog.about_to_popup.connect(game.sfx.play.bind(&"click"))
 	dialog.cancel_button_text = "Anuluj"
 	for window in [dialog, controls]:
 		_style_window(window)
@@ -116,6 +134,45 @@ func _style_window(window: AcceptDialog) -> void:
 		window.add_theme_stylebox_override("embedded_unfocused_border", title_bar)
 
 
+func _audio_slider(parent: Control, title: String, initial: int, change: Callable) -> HSlider:
+	var row := UI.row(parent, 12)
+	UI.label(row, title, 20).custom_minimum_size.x = 130
+	var slider := HSlider.new()
+	slider.size_flags_horizontal = SIZE_EXPAND_FILL
+	slider.custom_minimum_size = Vector2(220, 28)
+	slider.value = initial
+	slider.tooltip_text = "Ustaw 0%, żeby wyciszyć"
+	slider.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	var track := UI.box(UI.DEEP, UI.EDGE)
+	track.content_margin_top = 6
+	track.content_margin_bottom = 6
+	slider.add_theme_stylebox_override("slider", track)
+	slider.add_theme_icon_override("grabber", UI.icon("slider", UI.SKY))
+	slider.add_theme_icon_override("grabber_highlight", UI.icon("slider", UI.GOLD))
+	slider.add_theme_stylebox_override("grabber_area", UI.box(UI.SKY, UI.DEEP))
+	slider.add_theme_stylebox_override("grabber_area_highlight", UI.box(UI.GOLD, UI.DEEP))
+	row.add_child(slider)
+	var percent := UI.label(row, "%d%%" % initial, 20, UI.SKY)
+	percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	percent.custom_minimum_size.x = 62
+	slider.value_changed.connect(func(value):
+		change.call(roundi(value))
+		percent.text = "%d%%" % roundi(value)
+		audio_changed = true)
+	return slider
+
+
+func _on_controls_visibility_changed() -> void:
+	if controls.visible:
+		game.sfx.play(&"open")
+		return
+	game.sfx.play(&"close")
+	if audio_changed:
+		audio_changed = game.sfx.save_settings() != OK
+		if audio_changed:
+			push_warning("Nie udało się zapisać ustawień dźwięku.")
+
+
 func _show_controls() -> void:
 	notice.hide()
 	controls.popup_centered()
@@ -145,6 +202,8 @@ func _switch(i: int) -> void:
 func refresh() -> void:
 	if not game:
 		return
+	access.refresh(game)
+	notice.position.y = 72.0 if access.visible and access.banner.visible else 12.0
 	var mode := 1 if not game.can_open_build_view else (2 if not game.can_open_emplyee_view else 0)
 	if game.picker.visible:
 		mode = 2
@@ -167,7 +226,9 @@ func refresh() -> void:
 			hint.text = "B  Otwórz budowę\nPostaw pierwsze biurko"
 	elif game.object:
 		hint.text = "R  Odbij   Esc  Anuluj\nLPM  Zatwierdź"
-		if game.targetCell and not game.isValid:
+		if not access.newly_closed.is_empty():
+			hint.text = "LPM  Postaw mimo to\nEsc  Anuluj"
+		elif game.targetCell and not game.isValid:
 			hint.text = "Brak miejsca\nWybierz inne pole"
 	elif CatalogManager.selected_furniture:
 		hint.text = "LPM  Podgląd na polu\nPPM  Edytuj mebel"
@@ -203,8 +264,10 @@ func request_load() -> void:
 func _confirm() -> void:
 	var result: Error = game.storage.load_office(game) if loading else game.storage.save_office(game)
 	if result == OK:
+		game.sfx.play(&"paper" if loading else &"save")
 		notice.text = "Wczytano biuro" if loading else "Zapisano biuro"
 	else:
+		game.sfx.play(&"blocked")
 		notice.text = "Nieprawidłowy zapis. Biuro bez zmian." if loading else "Nie udało się zapisać biura."
 	notice.add_theme_color_override("font_color", UI.TEXT if result == OK else UI.GOLD)
 	notice.show()

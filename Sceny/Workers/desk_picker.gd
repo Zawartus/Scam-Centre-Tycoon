@@ -3,6 +3,7 @@ extends Control
 # Ten widok podaje tylko wybór gracza. Przydział zatwierdza główna scena.
 signal chosen(desk: Sprite2D)
 signal canceled
+const ROUTE := Color("87edbf")
 const UI = preload("res://Skrypty/ui_style.gd")
 const Portrait = preload("res://Skrypty/Workers/portrait.gd")
 const Hint = preload("res://Grid/grid_cell.gd").Hint
@@ -17,9 +18,15 @@ var list := VBoxContainer.new()
 var scroll := ScrollContainer.new()
 var badges := Control.new()
 var desks: Array[Sprite2D] = []
+var routes := {}
+var preview_desk: Sprite2D
+var _office
+var _phase := 0.0
+var _line := PackedVector2Array()
 
 
 func _ready() -> void:
+	set_process(false)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(badges)
 	badges.mouse_filter = MOUSE_FILTER_IGNORE
@@ -64,6 +71,7 @@ func _ready() -> void:
 
 
 func open(game, person_data: WorkerData) -> void:
+	_office = game
 	worker = person_data
 	portrait.texture = Portrait.new().make(worker)
 	person.text = worker.employee_name
@@ -72,7 +80,13 @@ func open(game, person_data: WorkerData) -> void:
 	show()
 	for item in game.placed_furniture:
 		if game._is_workplace(item) and not item.has_worker():
-			_add_desk(item, roundi(game.calculate_comfort(item)))
+			desks.append(item)
+	routes = game.walks.desk_routes(worker, desks)
+	var first: Sprite2D = null
+	for desk in desks:
+		_add_desk(desk, roundi(game.calculate_comfort(desk)))
+		if not first and not routes[desk].is_empty():
+			first = desk
 	heading.text = "Wolne biurka   (%d)" % desks.size()
 	var message := "Kliknij biurko albo jego numer."
 	if desks.is_empty():
@@ -80,6 +94,8 @@ func open(game, person_data: WorkerData) -> void:
 	inform(message, UI.MUTED)
 	scroll.scroll_vertical = 0
 	_arrange()
+	if not desks.is_empty():
+		preview(first if first else desks[0])
 
 
 func _refresh_summary() -> void:
@@ -94,13 +110,22 @@ func inform(message: String, tint := UI.GOLD) -> void:
 
 
 func _add_desk(desk, comfort: int) -> void:
-	desks.append(desk)
-	desk.occupied_cells[0].show_hint(Hint.AFFECTED)
+	var path: Array = routes[desk]
+	var reachable := not path.is_empty()
+	var color := ROUTE if reachable else UI.GOLD
+	desk.occupied_cells[0].show_hint(Hint.AFFECTED if reachable else Hint.CAUTION)
 	var id := str(desk.workplace_id)
-	var row := UI.action(list, "Biurko " + id, 0, 52)
-	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	row.icon = UI.icon("desk", UI.SKY)
+	var row := UI.action(list, "", 0, 62)
 	UI.button(row, UI.PANEL, UI.TEXT, 18)
+	var icon := TextureRect.new()
+	icon.mouse_filter = MOUSE_FILTER_IGNORE
+	icon.texture = UI.icon("desk", color)
+	icon.position = Vector2(10,21)
+	row.add_child(icon)
+	var title := UI.label(row, "Biurko " + id, 18)
+	title.position = Vector2(40,8)
+	var status := UI.label(row, _distance_text(path.size()), 15, color)
+	status.position = Vector2(40,32)
 	var score := UI.label(row, "Komfort  %d" % comfort, 15, UI.MUTED)
 	score.set_anchors_preset(PRESET_CENTER_RIGHT)
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -120,20 +145,93 @@ func _add_desk(desk, comfort: int) -> void:
 	meter.offset_right = -13
 	meter.offset_top = 8
 	meter.offset_bottom = 13
-	var badge := UI.action(badges, id, 34, 22)
-	UI.button(badge, UI.SKY, UI.DEEP, 16)
-	var frame := UI.box(UI.SKY, UI.DEEP, 6, 2)
-	badge.add_theme_stylebox_override("normal", frame)
+	var badge := UI.action(badges, id if reachable else "! " + id, 34 if reachable else 46, 24)
+	UI.button(badge, color, UI.DEEP, 16)
 	badge.tooltip_text = "Biurko " + id + "   •   Komfort %d/100" % comfort
+	if not reachable:
+		badge.tooltip_text += "\nPrzydział bez marszu"
 	for button in [badge, row]:
 		button.pressed.connect(chosen.emit.bind(desk))
-		button.mouse_entered.connect(_emphasize.bind(row, badge, true))
-		button.mouse_exited.connect(_emphasize.bind(row, badge, false))
+		button.mouse_entered.connect(preview.bind(desk))
+		button.focus_entered.connect(preview.bind(desk))
 
 
-func _emphasize(row: Button, badge: Button, active: bool) -> void:
-	row.self_modulate = Color("ffe6ac") if active else Color.WHITE
-	badge.scale = Vector2.ONE * (1.15 if active else 1.0)
+# Liczymy przejścia między środkami pól, bez krótkiego ruchu przy krześle.
+func _distance_text(cells: int) -> String:
+	if cells == 0:
+		return "Brak drogi"
+	var count := cells - 1
+	if count == 0:
+		return "Tuż obok"
+	if count == 1:
+		return "1 pole"
+	if count % 10 in [2,3,4] and count % 100 not in [12,13,14]:
+		return "%d pola" % count
+	return "%d pól" % count
+
+
+func preview(desk: Sprite2D) -> void:
+	if not desk or not routes.has(desk):
+		return
+	var reachable: bool = not routes[desk].is_empty()
+	if reachable:
+		inform("Kliknij biurko albo jego numer.", UI.MUTED)
+	else:
+		inform("Przydział bez marszu.")
+	if preview_desk == desk:
+		return
+	preview_desk = desk
+	for i in desks.size():
+		var active := desks[i] == desk
+		var tint := UI.GOLD if routes[desks[i]].is_empty() else ROUTE
+		var row: Button = list.get_child(i)
+		var badge: Button = badges.get_child(i)
+		var style := UI.box(UI.TILE if active else UI.PANEL, tint if active else UI.EDGE, 4, 2)
+		row.add_theme_stylebox_override("normal", style)
+		row.add_theme_stylebox_override("hover", UI.box(UI.TILE, tint, 4, 2))
+		badge.scale = Vector2.ONE * (1.15 if active else 1.0)
+		badge.add_theme_stylebox_override("normal", UI.box(tint, UI.DEEP, 5, 2))
+	_phase = 0
+	_route_line()
+
+
+# Punkty wyliczamy z tej samej siatki co chód. Ruch zatrzymuje się na czas
+# wyboru, więc podgląd pokazuje drogę z bieżącej pozycji pracownika.
+func _route_line() -> void:
+	_line.clear()
+	if preview_desk and not routes[preview_desk].is_empty():
+		var canvas: Transform2D = _office.get_canvas_transform()
+		var actor = _office.walks.actors[worker]
+		_line = canvas * actor.approach_guide(routes[preview_desk], preview_desk)
+	set_process(_line.size() > 1)
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	_phase = fmod(_phase + delta * 42.0, 22.0)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if _line.size() < 2:
+		return
+	draw_polyline(_line, UI.DEEP, 7.0)
+	draw_polyline(_line, ROUTE, 3.0)
+	var offset := _phase
+	for i in range(1, _line.size()):
+		var begin := _line[i-1]
+		var segment := _line[i] - begin
+		var length := segment.length()
+		while offset < length:
+			var dot := (begin + segment.normalized() * offset).round()
+			draw_rect(Rect2(dot - Vector2(3,3), Vector2(6,6)), UI.DEEP)
+			draw_rect(Rect2(dot - Vector2(2,2), Vector2(4,4)), Color.WHITE)
+			offset += 22.0
+		offset -= length
+	draw_circle(_line[0], 8, UI.DEEP)
+	draw_circle(_line[0], 5, ROUTE)
+	draw_circle(_line[-1], 7, UI.DEEP)
+	draw_circle(_line[-1], 4, Color.WHITE)
 
 
 func _arrange() -> void:
@@ -144,10 +242,15 @@ func _arrange() -> void:
 		marker.pivot_offset = marker.size / 2.0
 		var point := desks[i].get_global_transform_with_canvas().origin
 		marker.position = (point + Vector2(0, 12) - marker.pivot_offset).round()
+	_route_line()
 
 
 func close() -> void:
 	hide()
+	preview_desk = null
+	_office = null
+	routes.clear()
+	_route_line()
 	for desk in desks:
 		if is_instance_valid(desk) and not desk.occupied_cells.is_empty():
 			desk.occupied_cells[0].show_hint(Hint.CLEAR)

@@ -1,6 +1,7 @@
 extends Control
 
 signal close_requested
+signal category_changed
 const UI = preload("res://Skrypty/ui_style.gd")
 @export var furniture_card_scene: PackedScene
 @onready var column: VBoxContainer = $PanelContainer/MarginContainer/VBoxContainer
@@ -36,6 +37,8 @@ func _position_catalog() -> void:
 
 
 func filter_category(category: String) -> void:
+	if category != selected_category:
+		category_changed.emit()
 	selected_category = category
 	var item := CatalogManager.selected_furniture
 	if item and category != "All" and item.category != category:

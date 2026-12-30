@@ -19,12 +19,14 @@ const REACTION_PAUSE := 1.4    # ile trwa pokazanie reakcji przed kolejnym kroki
 @onready var result_label: Label = %ResultLabel
 @onready var close_button: Button = %CloseButton
 
+var sfx := preload("res://Skrypty/sfx.gd").new()
 var _encounter: ScamEncounter
 var _was_unlocked_before: bool = false
 var _reported: bool = false
 
 
 func _ready() -> void:
+	add_child(sfx)
 	close_button.hide()
 	result_label.text = ""
 	reaction_label.text = ""
@@ -41,6 +43,7 @@ func run(def: ScamDefinition) -> void:
 	_encounter.choice_made.connect(_on_choice_made)
 	_encounter.suspicion_changed.connect(_on_suspicion_changed)
 	_encounter.finished.connect(_on_finished)
+	sfx.play(&"dial")
 	_encounter.start()
 
 
@@ -71,6 +74,7 @@ func _on_choice_pressed(index: int) -> void:
 
 
 func _on_choice_made(choice: ScamChoice) -> void:
+	sfx.play(&"click")
 	reaction_label.text = choice.client_reaction
 
 
@@ -87,8 +91,11 @@ func _on_finished(reported: bool, payout: int, suspicion: int) -> void:
 	_clear_choices()
 	prompt_label.text = ""
 	if reported:
+		sfx.play(&"vibrate")
 		result_label.text = "Klient zgłosił sprawę na policję! Zysk: 0"
 	else:
+		if payout > 0:
+			sfx.play(&"money")
 		result_label.text = "Udało się! Zysk: %d (podejrzenie: %d)" % [payout, suspicion]
 		if not _was_unlocked_before:
 			result_label.text += "\nOdblokowano nowy scam – możesz go przypisać pracownikowi."

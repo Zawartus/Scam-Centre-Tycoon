@@ -15,7 +15,12 @@ func _people(workers: Array) -> Array:
 	var result := []
 	for worker in workers:
 		# Opcjonalny numer portretu, nigdy ścieżka do zasobu.
-		var record := {"portrait_slot": worker.portrait_slot}
+		var record := {
+			"portrait_slot": worker.portrait_slot,
+			"temperament": worker.temperament,
+			"auto_breaks_enabled": worker.auto_breaks_enabled,
+			"on_auto_break": worker.on_auto_break
+		}
 		for key in FIELDS:
 			record[key] = worker.get(key)
 		result.append(record)
@@ -110,7 +115,20 @@ func _restore_person(data, hired: bool, desks: Dictionary, used_ids: Dictionary,
 	var slot = data.get("portrait_slot", -1)
 	if not _int_in(slot, -1, WorkerManager.PORTRAIT_AGES.size() - 1):
 		return null
+	var temperament = data.get("temperament", WorkerData.default_temperament(int(data.employee_id)))
+	if not _int_in(temperament, 0, WorkerData.TRAITS.size() - 1):
+		return null
+	# Oba pola są opcjonalne w starszych biurach v1.
+	var enabled = data.get("auto_breaks_enabled", true)
+	var resting = data.get("on_auto_break", false)
+	if not enabled is bool or not resting is bool:
+		return null
+	if resting and (desk == -1 or not enabled):
+		return null
 	var worker := WorkerData.new()
+	worker.auto_breaks_enabled = enabled
+	worker.on_auto_break = resting
+	worker.temperament = int(temperament) as WorkerData.Temperament
 	worker.portrait_slot = int(slot)
 	for key in FIELDS:
 		worker.set(key, int(data[key]) if worker.get(key) is int else data[key])
@@ -188,7 +206,8 @@ func load_office(game) -> Error:
 	var plan := _prepare(game, data)
 	if plan.is_empty():
 		return ERR_FILE_CORRUPT
-	game._set_views(false, false)
+	game._set_views(false, false, false)
+	game.walks.clear()
 	game.selected_object = null
 	game.worker_menu_choices.clear()
 	game.furniture_menu.clear()
@@ -219,7 +238,7 @@ func load_office(game) -> Error:
 		game.placed_furniture.append(item)
 
 	game._sync_workplace_capacity()
-	game._refresh_comfort()
+	game._layout_changed()
 	WorkerManager.employees_changed.emit()
 	game.get_node("WorkerStatsTimer").start()
 	game.get_node("Camera/Camera2D").reset_view()

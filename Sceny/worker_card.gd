@@ -1,6 +1,7 @@
 extends Control
 
 signal break_requested(worker: WorkerData)
+signal auto_breaks_toggled(worker: WorkerData, enabled: bool)
 signal assignment_requested(worker: WorkerData)
 const FolderCover = preload("res://Sceny/Workers/folder_cover.gd")
 const UI = preload("res://Skrypty/ui_style.gd")
@@ -17,6 +18,8 @@ const GRAY := Color("5e5543")
 var worker_data: WorkerData
 var is_candidate := true
 var cover := FolderCover.new()
+var auto_button: Button
+var trait_badge: Label
 @onready var portrait: TextureRect = $Portrait
 @onready var name_worker: Label = $Name
 @onready var needs: Label = $Needs
@@ -68,6 +71,18 @@ func _ready() -> void:
 	hire_button.pressed.connect(_on_hire_pressed)
 	fire_button.pressed.connect(_on_fire_pressed)
 	rest_button.pressed.connect(_on_rest_pressed)
+	$Description.position.y = 403
+	$Description.size.y = 72
+	trait_badge = UI.label(self, "", 18, UI.INK)
+	trait_badge.position = Vector2(36, 478)
+	trait_badge.size = Vector2(225, 28)
+	trait_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	trait_badge.mouse_filter = Control.MOUSE_FILTER_PASS
+	auto_button = UI.action(self, "", 276, 36)
+	auto_button.position = Vector2(6, -48)
+	auto_button.pressed.connect(func():
+		if worker_data and not is_candidate:
+			auto_breaks_toggled.emit(worker_data, not worker_data.auto_breaks_enabled))
 	add_child(cover)
 	visibility_changed.connect(_on_card_visibility_changed)
 	WorkerManager.worker_stats_changed.connect(_update_employee_stats)
@@ -78,6 +93,7 @@ func _on_card_visibility_changed() -> void:
 		cover.finish()
 		return
 	_update_actions()
+	_update_employee_stats()
 	cover.open_file(worker_data)
 
 
@@ -102,12 +118,17 @@ func setup(worker: WorkerData, candidate: bool) -> void:
 	$Work_position.text = "Obsługa klienta" if worker.job == "Caller" else worker.job
 	$Description.text = "„%s”" % worker.description
 	$Specialty.text = WorkerData.SPECIALTIES[worker.specialty]
+	var colors := [Color("f4d2ad"), Color("c2dcca"), Color("ccdcf3")]
+	trait_badge.add_theme_stylebox_override("normal", UI.box(colors[worker.temperament], GRAY, 3, 1))
+	trait_badge.text = WorkerData.TRAITS[worker.temperament]
+	trait_badge.tooltip_text = WorkerData.TRAIT_HINTS[worker.temperament]
 	portrait.texture = Portrait.new().make(worker)
 	needs.visible = not candidate
 	hire_text.visible = candidate
 	hire_button.visible = candidate
 	fire_button.visible = not candidate
 	rest_button.visible = not candidate
+	auto_button.visible = not candidate
 	fire_button.tooltip_text = "Zwolnij: " + worker.employee_name
 	_update_stats()
 	_update_actions()
@@ -136,7 +157,25 @@ func _update_stats() -> void:
 	rest_button.text = "Daj przerwę" if w.has_workplace() else "Wybierz biurko"
 	rest_button.tooltip_text = "Odłącz od biurka i rozpocznij przerwę" if w.has_workplace() else "Wybierz wolne stanowisko na planie biura"
 	var status := "Pracuje przy biurku %d" % w.workplace_id if w.has_workplace() else "Odpoczywa"
-	if w.is_tired():
+	var enabled := w.auto_breaks_enabled
+	var caption := "Automatyczne przerwy    " + ("WŁ." if enabled else "WYŁ.")
+	if auto_button.text != caption:
+		auto_button.text = caption
+		UI.button(auto_button, Color("30665d") if enabled else UI.TILE, UI.TEXT, 18)
+	auto_button.tooltip_text = "Przerwa przy %d energii, powrót przy %d. Biurko pozostaje zajęte." % [
+		WorkerData.BREAK_ENERGY, WorkerData.RESUME_ENERGY]
+	if w.on_auto_break:
+		status = "Przerwa • biurko %d" % w.workplace_id
+		auto_button.tooltip_text += "\nWyłącz, żeby od razu wrócić do pracy."
+		rest_button.text = "Odłącz od biurka"
+		rest_button.tooltip_text = "Kontynuuj przerwę bez automatycznego powrotu do biurka"
+	if w.coffee_place > 1:
+		status = "Kolejka do kawy • %d" % w.coffee_place
+	elif w.coffee_place == 1:
+		status = "Czas na kawę"
+	if w.on_auto_break:
+		status += "  /  Powrót przy %d" % WorkerData.RESUME_ENERGY
+	elif w.is_tired():
 		status += "  •  Niska energia"
 	needs.add_theme_color_override("font_color", Color("9b402c") if w.is_tired() else UI.INK)
 	needs.text = status + "\nEnergia  %d/100     Komfort  %d/100" % [roundi(w.energy), roundi(w.komfort)]

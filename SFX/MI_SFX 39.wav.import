@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://dkoibyb7cwr34"
+path="res://.godot/imported/MI_SFX 39.wav-878ce4e0cfcee54b0e726330a66bd2f8.sample"
+
+[deps]
+
+source_file="res://SFX/MI_SFX 39.wav"
+dest_files=["res://.godot/imported/MI_SFX 39.wav-878ce4e0cfcee54b0e726330a66bd2f8.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

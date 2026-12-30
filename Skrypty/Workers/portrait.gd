@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Look = preload("res://Skrypty/Workers/worker_look.gd")
 const ART := preload("res://Assety/Workers/worker_art.tres")
 const GOSC := preload("res://Assety/Workers/Gosc.png")
 const INK := Color("393039")
@@ -146,50 +147,39 @@ func make(worker: WorkerData) -> Texture2D:
 	return ImageTexture.create_from_image(pixels)
 
 
-# Na planie biura pracownik to mała, jasna sylwetka w skali mebla.
-# Poszczególne klatki różnią się ułożeniem rąk i pochyleniem głowy.
-func seated(_worker: WorkerData, pose := 0) -> Texture2D:
+# Ta sama głowa i kolory co w marszu. Przy biurku postać jest
+# pochylona nad blatem, dlatego ramiona mają osobne klatki.
+func seated(worker: WorkerData, pose := 0) -> Texture2D:
 	var custom: Texture2D = ART.pose(pose)
 	if custom:
 		return custom
-	var edge := Color("928b99")
-	var shadow := Color("b9b6b8")
-	var base := Color("d2d0cf")
-	var highlight := Color("ebe9e6")
+	var look := Look.new(Look.profile(worker))
 	pixels.fill(Color.TRANSPARENT)
-	_r(6,23,11,12,edge)
-	_r(5,25,11,9,edge)
-	_r(6,24,10,10,base)
-	_r(7,22,6,12,base)
-	_r(5,26,2,6,highlight)
-	_r(7,23,3,2,highlight)
-	_r(7,33,8,2,shadow)
-	_r(12,26,5,7,shadow)
+	_r(6,23,11,12,look.edge)
+	_r(5,25,11,9,look.edge)
+	_r(6,24,10,10,look.coat)
+	_r(7,22,6,12,look.coat)
+	_r(5,26,2,6,look.light)
+	_r(7,23,3,2,look.light)
+	_r(7,33,8,2,look.shadow)
+	_r(12,26,5,7,look.shadow)
+	if look.tie:
+		_r(14,26,2,5,look.accent)
 	var far := 2 if pose == 2 else 0
-	_r(15,26,4,4,edge)
-	_r(17,28-far,5,3,edge)
-	_r(15,25,4,4,base)
-	_r(18,27-far,4,3,base)
-	_r(20,27-far,2,1,highlight)
+	_r(15,26,4,4,look.edge)
+	_r(17,28-far,5,3,look.edge)
+	_r(15,25,4,4,look.coat)
+	_r(18,27-far,4,3,look.cheek)
+	_r(19,27-far,3,2,look.skin)
 	var arm := 2 if pose == 1 else 0
-	_r(9,28,5,7,shadow)
-	_r(11,31-arm,5,5,edge)
-	_r(13,33-arm,6,4,edge)
-	_r(16,34-arm,6,3,shadow)
-	_r(10,28,4,5,base)
-	_r(12,31-arm,4,4,base)
-	_r(14,33-arm,7,3,highlight)
-	_r(19,34-arm,3,2,base)
-	# Bez ciężkiego obrysu twarzy. Ciemniejsza prawa strona daje objętość.
+	_r(9,28,5,7,look.shadow)
+	_r(11,31-arm,5,5,look.edge)
+	_r(13,33-arm,6,4,look.edge)
+	_r(16,34-arm,6,3,look.cheek)
+	_r(10,28,4,5,look.coat)
+	_r(12,31-arm,4,4,look.coat)
+	_r(14,33-arm,4,3,look.light)
+	_r(18,34-arm,4,2,look.skin)
 	var nod := 1 if pose == 3 else 0
-	_r(9+nod,16+nod,9,9,shadow)
-	_r(10+nod,14+nod,7,11,base)
-	_r(8+nod,17+nod,10,6,base)
-	_r(12+nod,20+nod,6,6,shadow)
-	_r(11+nod,16+nod,7,8,base)
-	_r(14+nod,18+nod,5,5,base)
-	_r(12+nod,14+nod,4,2,highlight)
-	_r(10+nod,15+nod,3,2,highlight)
-	_r(9+nod,17+nod,2,3,highlight)
-	_r(17+nod,20+nod,2,3,shadow)
+	look.head(pixels, Vector2(13+nod, 19+nod))
 	return ImageTexture.create_from_image(pixels)

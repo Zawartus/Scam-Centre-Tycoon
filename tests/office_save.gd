@@ -74,7 +74,7 @@ func _state() -> Dictionary:
 
 func _run() -> void:
 	create_timer(15.0).timeout.connect(_timeout)
-	root.size = Vector2i(1152, 648)
+	root.size = root.content_scale_size
 	var folder := OS.get_environment("TEMP")
 	if folder.is_empty():
 		folder = ProjectSettings.globalize_path("user://")
@@ -101,6 +101,8 @@ func _run() -> void:
 	game.selected_object = desk
 	game.set_facing(desk, true)
 	game.assign_employee(active)
+	for step in 240:
+		game.walks.advance(0.05)
 	_check(desk.get_node("SeatedWorker").flip_h, "Postać przy odbitym biurku")
 	await _test_click(desk)
 

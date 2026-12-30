@@ -6,6 +6,15 @@ extends Resource
 @export var portraits: Array[Texture2D]
 @export_group("Pisanie przy biurku")
 @export var poses: Array[Texture2D]
+@export_group("Ruch w biurze • poziome paski 48 × 64")
+@export var walk_front: Texture2D
+@export var walk_back: Texture2D
+@export var turn: Texture2D
+@export var rise: Texture2D
+@export var stretch: Texture2D
+@export var coffee: Texture2D
+@export var talk: Texture2D
+@export var listen: Texture2D
 @export_group("Dymki")
 @export var energy_icon: Texture2D
 @export var mood_icon: Texture2D

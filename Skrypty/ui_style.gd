@@ -129,6 +129,10 @@ const ICONS := {
 		"OOaaoDbbDOooOO", "..OaaoOOoaoO..", ".OyaaaaaaaaoO.", ".OaoOaaooOooO.",
 		"..OO.OooO.OO..", ".....OOOO....."
 	],
+	"slider": [
+		".dddddd.", "dwwwwwwd", "dw#####d", "dw#dd##d", "dw#dd##d",
+		"dw#dd##d", "dw#dd##d", "dw#####d", "dvvvvvvd", ".dddddd."
+	],
 	"desk": [
 		".########.", ".#......#.", ".#......#.", ".########.", "....##....",
 		"##########", ".#......#.", ".#......#.", ".#......#.", ".........."

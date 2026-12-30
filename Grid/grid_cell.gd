@@ -3,9 +3,9 @@ extends PanelContainer
 @export var full := false
 
 # Wspólne style dla kafli. Podgląd nie zmienia zajętości ani zasobów sceny.
-enum Hint { CLEAR, VALID, BLOCKED, RANGE, AFFECTED }
-const FILLS := ["", "79dc77bc", "eb6161bc", "5186dd77", "73cc87cf"]
-const LINES := ["", "dbffb2", "ffd9c8", "b6dafece", "ccffdc"]
+enum Hint { CLEAR, VALID, BLOCKED, RANGE, AFFECTED, CAUTION }
+const FILLS := ["", "79dc77bc", "eb6161bc", "5186dd77", "73cc87cf", "f7a43ada"]
+const LINES := ["", "dbffb2", "ffd9c8", "b6dafece", "ccffdc", "ffeb99"]
 static var styles := {}
 var normal: StyleBox
 var hint := Hint.CLEAR

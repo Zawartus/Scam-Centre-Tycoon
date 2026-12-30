@@ -1,7 +1,10 @@
 extends Control
 
 signal close_requested
+signal profile_selected
+signal locate_requested(worker: WorkerData)
 signal break_requested(worker: WorkerData)
+signal auto_breaks_toggled(worker: WorkerData, enabled: bool)
 signal assignment_requested(worker: WorkerData)
 const UI = preload("res://Skrypty/ui_style.gd")
 
@@ -14,6 +17,7 @@ const UI = preload("res://Skrypty/ui_style.gd")
 @onready var worker_list: VBoxContainer = tabs.get_node("Pracownicy/WorkerList")
 @onready var empty_team: Label = tabs.get_node("Pracownicy/EmptyTeam")
 
+var locate_button: Button
 var dragging := false
 var drag_offset := Vector2.ZERO
 var selection: Array[int] = [0, 0]
@@ -31,6 +35,14 @@ func _ready() -> void:
 	var close: Button = drag_handle.get_node("Close")
 	UI.button(close, UI.BLUE, UI.TEXT, 20)
 	close.pressed.connect(func(): close_requested.emit())
+	locate_button = UI.action(drag_handle, "Pokaż w biurze", 204, 34)
+	locate_button.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	locate_button.position = Vector2(drag_handle.size.x - 257, (drag_handle.size.y - 34) / 2)
+	locate_button.pressed.connect(_locate)
+	tabs.tab_changed.connect(func(_tab):
+		_update_summary()
+		if visible:
+			profile_selected.emit())
 	var blank := StyleBoxEmpty.new()
 	blank.content_margin_top = 12
 	tabs.add_theme_stylebox_override("panel", blank)
@@ -68,6 +80,12 @@ func _on_window_visibility_changed() -> void:
 	dragging = false
 	if visible:
 		_update_summary()
+		_refresh_statuses()
+
+
+func _locate() -> void:
+	if selection[1] < worker_list.get_child_count():
+		locate_requested.emit(worker_list.get_child(selection[1]).worker_data)
 
 
 func _update_summary() -> void:
@@ -75,6 +93,7 @@ func _update_summary() -> void:
 		WorkerManager.employees.size(), WorkerManager.workplace_capacity, WorkerManager.free_workers
 	]
 	var empty := WorkerManager.employees.is_empty()
+	locate_button.visible = tabs.current_tab == 1 and not empty
 	if not empty:
 		empty_team.hide()
 	worker_list.visible = not empty
@@ -113,6 +132,7 @@ func _fill(list: VBoxContainer, people: Array[WorkerData], page: int) -> void:
 		list.add_child(card)
 		card.setup(worker, page == 0)
 		card.break_requested.connect(break_requested.emit)
+		card.auto_breaks_toggled.connect(auto_breaks_toggled.emit)
 		card.assignment_requested.connect(assignment_requested.emit)
 		var entry := UI.action(roster, "", 230, 72)
 		entry.icon = card.portrait.texture
@@ -121,7 +141,7 @@ func _fill(list: VBoxContainer, people: Array[WorkerData], page: int) -> void:
 		entry.add_theme_constant_override("icon_max_width", 50)
 		entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		entry.clip_text = true
-		entry.pressed.connect(_select.bind(list, page, i))
+		entry.pressed.connect(_select.bind(list, page, i, true))
 		_update_entry(entry, worker, page)
 	_select(list, page, mini(selection[page], people.size()-1))
 
@@ -136,14 +156,22 @@ func _update_entry(entry: Button, worker: WorkerData, page: int) -> void:
 	var detail := "Obsługa klienta" if worker.job == "Caller" else worker.job
 	if page == 1:
 		detail = "Biurko %d" % worker.workplace_id if worker.has_workplace() else "Przerwa"
-		if worker.is_tired():
+		if worker.coffee_place > 1:
+			detail = "Kolejka do kawy • %d" % worker.coffee_place
+		elif worker.coffee_place == 1:
+			detail = "Czas na kawę"
+		elif worker.on_auto_break:
+			detail = "Przerwa • B%d" % worker.workplace_id
+		elif worker.is_tired():
 			detail += " • Mało energii"
 	var caption := worker.employee_name + "\n" + detail
 	if entry.text != caption:
 		entry.text = caption
 
 
-func _select(list: VBoxContainer, page: int, index: int) -> void:
+func _select(list: VBoxContainer, page: int, index: int, from_click := false) -> void:
+	if from_click and selection[page] != index:
+		profile_selected.emit()
 	selection[page] = maxi(0, index)
 	var roster: VBoxContainer = list.get_node("../Scroll/Roster")
 	for i in list.get_child_count():
