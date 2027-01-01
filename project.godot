@@ -22,6 +22,9 @@ ScamManager="*uid://cgi0gowib6ikm"
 
 CatalogManager="*uid://xuibj17pcunt"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
+Suspicion="*res://Skrypty/Systems/suspicion_meter.gd"
+Days="*res://Skrypty/Systems/days.gd"
+Levels="*res://Skrypty/Systems/level_system.gd"
 
 [display]
 
